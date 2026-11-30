@@ -16,11 +16,14 @@ public class PartyQueryTests
     {
         PartyQueryFilters filter = filterBy;
 
-        var settings = new VerifySettings();
-        settings.UseParameters(includes, filter);
-
         var includesString = _includesModel.Format(includes);
         var filterByString = filter.ToString();
+
+        // Keep parameter names readable without Windows-invalid colons.
+        var settings = new VerifySettings();
+        settings.UseParameters(
+            SanitizeParameterValue(includesString),
+            SanitizeParameterValue(filterByString));
 
         var query = PartyQuery.Get(includes, filter);
 
@@ -34,6 +37,9 @@ public class PartyQueryTests
             """;
 
         await Verify(queryString, extension: "sql", settings);
+
+        static string SanitizeParameterValue(string value)
+            => value.Replace(": ", "=");
     }
 
     [Theory]
