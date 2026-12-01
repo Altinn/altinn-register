@@ -1,6 +1,5 @@
 using Altinn.Authorization.ProblemDetails;
 using Altinn.Register.Contracts;
-using Altinn.Register.Core.A2;
 using Altinn.Register.Core.Errors;
 using Altinn.Register.Core.Mediator;
 using Altinn.Register.Core.UnitOfWork;
@@ -15,27 +14,6 @@ namespace Altinn.Register.Core.Operations;
 /// <param name="OrganizationIdentifier">The <see cref="Contracts.OrganizationIdentifier"/>.</param>
 public record GetV1OrganizationRequest(OrganizationIdentifier OrganizationIdentifier)
     : IRequest<Contracts.V1.Organization>;
-
-/// <summary>
-/// Get organization information from A2.
-/// </summary>
-internal sealed class GetOrganizationFromA2RequestHandler(IOrganizationClient client)
-    : IRequestHandler<GetV1OrganizationRequest, Contracts.V1.Organization>
-{
-    /// <inheritdoc/>
-    public async ValueTask<Result<Contracts.V1.Organization>> Handle(GetV1OrganizationRequest request, CancellationToken cancellationToken)
-    {
-        var org = await client.GetOrganization(request.OrganizationIdentifier, cancellationToken);
-        if (org is null)
-        {
-            return Problems.OrganizationNotFound.Create([
-                new("organizationIdentifier", request.OrganizationIdentifier.ToString()),
-            ]);
-        }
-
-        return org;
-    }
-}
 
 /// <summary>
 /// Get organization information from the local A3 database.

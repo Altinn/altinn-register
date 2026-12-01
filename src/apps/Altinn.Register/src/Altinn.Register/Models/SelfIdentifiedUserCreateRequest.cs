@@ -7,7 +7,7 @@ namespace Altinn.Register.Models;
 /// Request body for the get-or-create self-identified user endpoint.
 /// </summary>
 /// <remarks>
-/// The caller (altinn-authentication) owns identity construction: it builds the bridge-shape
+/// The caller (altinn-authentication) owns identity construction: it builds the
 /// <see cref="ExternalIdentity"/> (e.g. <c>uidp-anonym:&lt;hex&gt;</c> for OIDC, or
 /// <c>urn:altinn:person:idporten-email:&lt;base64-email&gt;</c> for idporten-email) and the
 /// <see cref="UserName"/>, then sends them verbatim to this endpoint. Register does not
@@ -23,7 +23,7 @@ public sealed class SelfIdentifiedUserCreateRequest
     public required SelfIdentifiedUserType SelfIdentifiedUserType { get; set; }
 
     /// <summary>
-    /// Gets or sets the bridge-shape external identity (pre-built by the caller). Required.
+    /// Gets or sets the external identity (pre-built by the caller). Required.
     /// </summary>
     [JsonPropertyName("externalIdentity")]
     public string? ExternalIdentity { get; set; }

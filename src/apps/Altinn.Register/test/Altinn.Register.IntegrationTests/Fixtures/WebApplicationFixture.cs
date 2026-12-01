@@ -204,10 +204,6 @@ public sealed class WebApplicationFixture
                     });
                 });
                 services.AddFakeHttpHandlers();
-                services.AddOptions<GeneralSettings>()
-                    .PostConfigure(s => s.BridgeApiEndpoint = FakeHttpEndpoint.HttpsUri.ToString());
-                services.AddOptions<A2PartyImportSettings>()
-                    .PostConfigure(s => s.BridgeApiEndpoint = FakeHttpEndpoint.HttpsUri);
                 services.AddHttpClient<TempWorkarounds.AccessManagementClient>()
                     .ConfigureBaseAddress(FakeHttpEndpoint.HttpsUri);
                 services.AddHttpClient<SystemUserImportService>().ConfigureBaseAddress(FakeHttpEndpoint.HttpsUri);

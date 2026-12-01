@@ -1,18 +1,14 @@
 using Altinn.Authorization.ModelUtils;
 using Altinn.Authorization.ProblemDetails;
-using Altinn.Authorization.ServiceDefaults.MassTransit;
 using Altinn.Register.Contracts;
-using Altinn.Register.Core.A2.SblProfile;
 using Altinn.Register.Core.Errors;
 using Altinn.Register.Core.Mediator;
 using Altinn.Register.Core.Parties;
 using Altinn.Register.Core.Parties.Records;
 using Altinn.Register.Core.UnitOfWork;
 using Altinn.Register.Core.Utils;
-using Altinn.Register.PartyImport.A2;
 using Altinn.Urn;
 using CommunityToolkit.Diagnostics;
-using Microsoft.Extensions.Logging;
 
 namespace Altinn.Register.Core.Operations;
 
@@ -143,201 +139,8 @@ public readonly record struct GetOrCreateSelfIdentifiedEduUserRequest(string Ext
     : IRequest<NewOrExisting<SelfIdentifiedUserRecord>>;
 
 /// <summary>
-/// Get-or-create self-identified user via SBL Bridge proxy (iteration 1).
+/// Get-or-create self-identified user in the register database.
 /// </summary>
-/// <remarks>
-/// Two-call flow: lookup by external identity first, create if not found. The bridge owns
-/// UserId / PartyId / PartyUuid allocation during the proxy phase.
-/// </remarks>
-internal sealed partial class GetOrCreateSelfIdentifiedUserFromBridgeHandler(
-    ISblProfileBridgeClient bridgeClient,
-    ICommandSender commandSender,
-    TimeProvider timeProvider,
-    ILogger<GetOrCreateSelfIdentifiedUserFromBridgeHandler> logger)
-    : IRequestHandler<GetOrCreateSelfIdentifiedUserRequest, NewOrExisting<SelfIdentifiedUserRecord>>
-    , IRequestHandler<GetOrCreateSelfIdentifiedEmailUserRequest, NewOrExisting<SelfIdentifiedUserRecord>>
-    , IRequestHandler<GetOrCreateSelfIdentifiedEduUserRequest, NewOrExisting<SelfIdentifiedUserRecord>>
-{
-    private const int SbiUserTypeSelfIdentified = 2;
-
-    /// <inheritdoc/>
-    public async ValueTask<Result<NewOrExisting<SelfIdentifiedUserRecord>>> Handle(
-        GetOrCreateSelfIdentifiedUserRequest request,
-        CancellationToken cancellationToken)
-    {
-        string externalIdentity, userName;
-        string? email;
-
-        if (request.TryGetValue(out GetOrCreateSelfIdentifiedEmailUserRequest emailRequest))
-        {
-            externalIdentity = PartyExternalRefUrn.IDPortenEmail.Create(UrnEncoded.Create(emailRequest.Email)).ToString();
-            userName = $"email:{emailRequest.Email}";
-            email = emailRequest.Email.ToLowerInvariant();
-        }
-        else if (request.TryGetValue(out GetOrCreateSelfIdentifiedEduUserRequest eduRequest))
-        {
-            externalIdentity = eduRequest.ExtRef;
-            userName = eduRequest.UserName;
-            email = null;
-        }
-        else
-        {
-            return ThrowHelper.ThrowArgumentException<NewOrExisting<SelfIdentifiedUserRecord>>(
-                "Request contained no value");
-        }
-
-        var lookupResult = await bridgeClient.LookupUser(externalIdentity, cancellationToken);
-        if (lookupResult.IsProblem)
-        {
-            return lookupResult.Problem;
-        }
-
-        if (lookupResult.Value.Found)
-        {
-            return MapToRecord(lookupResult.Value.Profile, externalIdentity, email)
-                .Select(NewOrExisting.Existing);
-        }
-
-        var createRequest = new SblUserProfile
-        {
-            ExternalIdentity = externalIdentity,
-            UserName = userName,
-            UserType = SbiUserTypeSelfIdentified,
-        };
-
-        var createResult = await bridgeClient.CreateUser(createRequest, cancellationToken);
-        if (createResult.IsProblem)
-        {
-            return createResult.Problem;
-        }
-
-        var mapped = MapToRecord(createResult.Value, externalIdentity, email);
-        if (mapped.IsProblem)
-        {
-            return mapped.Problem;
-        }
-
-        await EnqueueLocalImport(mapped.Value.PartyUuid.Value, cancellationToken);
-        return mapped.Select(NewOrExisting.New);
-    }
-
-    /// <inheritdoc/>
-    public ValueTask<Result<NewOrExisting<SelfIdentifiedUserRecord>>> Handle(
-        GetOrCreateSelfIdentifiedEmailUserRequest request,
-        CancellationToken cancellationToken)
-        => Handle(new GetOrCreateSelfIdentifiedUserRequest(request), cancellationToken);
-
-    /// <inheritdoc/>
-    public ValueTask<Result<NewOrExisting<SelfIdentifiedUserRecord>>> Handle(
-        GetOrCreateSelfIdentifiedEduUserRequest request,
-        CancellationToken cancellationToken)
-        => Handle(new GetOrCreateSelfIdentifiedUserRequest(request), cancellationToken);
-
-    // The polling A2PartyImportJob will eventually pick up this party as a change
-    // from SBL, but we enqueue the same command eagerly so authentication can read
-    // the party from local register on the immediate next request. ChangeId is 0 and
-    // Tracking is left default — the polling job will track ProcessedMax when it
-    // re-processes the same change.
-    private async ValueTask EnqueueLocalImport(Guid partyUuid, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await commandSender.Send(
-                new ImportA2PartyCommand
-                {
-                    PartyUuid = partyUuid,
-                    ChangeId = 0,
-                    ChangedTime = timeProvider.GetUtcNow(),
-                    Tracking = default,
-                },
-                cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Don't fail the create on a bus hiccup — polling job will reconcile.
-            Log.EnqueueImportFailed(logger, ex, partyUuid);
-        }
-    }
-
-    private Result<SelfIdentifiedUserRecord> MapToRecord(
-        SblUserProfile profile,
-        string externalIdentity,
-        string? email)
-    {
-        if (profile.UserUuid is null || profile.UserId <= 0 || profile.PartyId <= 0 || string.IsNullOrEmpty(profile.UserName))
-        {
-            Log.IncompleteBridgeResponse(logger);
-            return Problems.PartyFetchFailed.Create([
-                new("reason", "bridge response missing required identifiers"),
-            ]);
-        }
-
-        FieldValue<PartyExternalRefUrn> externalUrn = email switch
-        {
-            null => FieldValue.Null,
-            _ => PartyExternalRefUrn.IDPortenEmail.Create(UrnEncoded.Create(email)),
-        };
-
-        FieldValue<string> extRef = email switch
-        {
-            null => FieldValue.Null,
-            _ => externalIdentity,
-        };
-
-        var userId = checked((uint)profile.UserId);
-
-        var displayName = email switch
-        {
-            null => profile.UserName,
-            _ => email,
-        };
-
-        var type = email switch
-        {
-            null => SelfIdentifiedUserType.Educational,
-            _ => SelfIdentifiedUserType.IdPortenEmail,
-        };
-
-        return new SelfIdentifiedUserRecord
-        {
-            // Iteration-1 (bridge proxy) does not have a real version id; the polling
-            // A2PartyImportJob will write a real version when it imports this party.
-            PartyUuid = profile.UserUuid.Value,
-            VersionId = 0UL,
-            PartyId = checked((uint)profile.PartyId),
-            OwnerUuid = FieldValue.Null,
-            ExternalUrn = externalUrn,
-            DisplayName = displayName,
-            PersonIdentifier = FieldValue.Null,
-            OrganizationIdentifier = FieldValue.Null,
-            CreatedAt = FieldValue.Unset, // will be imported later
-            ModifiedAt = FieldValue.Unset, // will be imported later
-            UserIds = PartyHistoricalAggregate<uint>.CreateCurrent(userId),
-            Usernames = PartyHistoricalAggregate<string>.CreateCurrent(profile.UserName),
-            IsDeleted = false,
-            DeletedAt = FieldValue.Null,
-            SelfIdentifiedUserType = type,
-            Email = email,
-            ExtRef = extRef,
-        };
-    }
-
-    private static partial class Log
-    {
-        [LoggerMessage(0, LogLevel.Error, "SBL Bridge response missing one or more required identifiers (UserUuid, UserId, PartyId, UserName)")]
-        public static partial void IncompleteBridgeResponse(ILogger logger);
-
-        [LoggerMessage(1, LogLevel.Warning, "Failed to enqueue local profile import for newly created self-identified user {PartyUuid}.")]
-        public static partial void EnqueueImportFailed(ILogger logger, Exception exception, Guid partyUuid);
-    }
-}
-
-/// <summary>
-/// Direct-DB implementation of get-or-create self-identified user (iteration 2).
-/// </summary>
-/// <remarks>
-/// Stubbed for now; switching to this handler is the iteration-2 cutover. See issue #863.
-/// </remarks>
 internal sealed class GetOrCreateSelfIdentifiedUserFromDBHandler(IUnitOfWorkManager manager)
     : IRequestHandler<GetOrCreateSelfIdentifiedUserRequest, NewOrExisting<SelfIdentifiedUserRecord>>
     , IRequestHandler<GetOrCreateSelfIdentifiedEmailUserRequest, NewOrExisting<SelfIdentifiedUserRecord>>

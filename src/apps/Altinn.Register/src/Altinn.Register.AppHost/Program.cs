@@ -37,7 +37,6 @@ var accessManagement = builder.AddExternalService("altinn-access-management", $"
 var freg = builder.AddExternalService("folkeregisteret", "https://folkeregisteret-api-konsument.sits.no/");
 var sire = builder.AddExternalService("sire", "https://skatteetatenregistrertselskap.api.skatteetaten-test.no/");
 var sireEvents = builder.AddExternalService("sire-events", "https://skatteetatenregistrertselskaphendelser.api.skatteetaten-test.no/");
-var altinn2 = builder.AddExternalService("altinn2", $"https://{authenticationEnvFragment}.altinn.cloud/");
 
 // environment callbacks
 var configureRabbitMq = (EnvironmentCallbackContext ctx) =>
@@ -74,20 +73,16 @@ var registerApi = builder.AddProject<Projects.Altinn_Register>("register")
     .WithReference(freg)
     .WithReference(sire)
     .WithReference(sireEvents)
-    .WithReference(altinn2)
     .WaitFor(rabbitMq)
     .WaitForCompletion(registerInit)
     .WithEnvironment("ALTINN_ENVIRONMENT", altinnEnv)
     .WithEnvironment(configureRabbitMq)
     .WithEnvironment("Altinn__Npgsql__register__Enable", "true")
     .WithEnvironment("Altinn__Npgsql__register__Migrate__Enabled", "false") // TODO: re-enable once quartz migrations can run in the init-container
-    .WithEnvironment("Altinn__register__PartyImport__A2__Enable", "false")
-    .WithEnvironment("Altinn__register__PartyImport__A2__PartyUserId__Enable", "false")
-    .WithEnvironment("Altinn__register__PartyImport__A2__Profiles__Enable", "false")
     .WithEnvironment("Altinn__register__PartyImport__SystemUsers__Enable", "false")
     .WithEnvironment("Altinn__register__PartyImport__Sire__Listen", "false")
     .WithEnvironment("Altinn__register__PartyImport__Sire__Enrich", "false")
-    .WithEnvironment("Altinn__register__Party__CreatePartyId", "false")
+    .WithEnvironment("Altinn__register__Party__CreatePartyId", "true")
     .WithHttpHealthCheck("/health");
 
 await builder.Build().RunAsync();

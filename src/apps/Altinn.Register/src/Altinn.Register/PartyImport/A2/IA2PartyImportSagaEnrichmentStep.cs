@@ -175,8 +175,6 @@ internal abstract class A2PartyImportSagaEnricher
         public Cache()
         {
             var builder = ImmutableArray.CreateBuilder<A2PartyImportSagaEnricher>();
-            builder.Add(new Impl<A2PartyUserEnricher>());
-            builder.Add(new Impl<CcrRoleAssignmentsFromA2Enricher>());
             builder.Add(new Impl<NprEnricher>());
             builder.Add(new Impl<SireEnricher>());
 

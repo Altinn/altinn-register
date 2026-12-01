@@ -109,42 +109,6 @@ public readonly record struct LookupV1PartyRequest
 }
 
 /// <summary>
-/// Lookup v1 party information from A2.
-/// </summary>
-internal sealed class LookupV1PartyFromA2RequestHandler(IV1PartyService partyService)
-    : IRequestHandler<LookupV1PartyRequest, V1Models.Party>
-{
-    /// <inheritdoc/>
-    public async ValueTask<Result<V1Models.Party>> Handle(LookupV1PartyRequest request, CancellationToken cancellationToken)
-    {
-        if (!request.HasValue)
-        {
-            return ThrowHelper.ThrowArgumentException<V1Models.Party>(nameof(request), "Request must contain either an organization identifier or a person identifier.");
-        }
-
-        var lookupValue = request.Value.ToString();
-        Debug.Assert(!string.IsNullOrEmpty(lookupValue));
-        var party = await partyService.LookupPartyBySSNOrOrgNo(lookupValue, cancellationToken);
-        if (party is null)
-        {
-            if (request.TryGetValue(out OrganizationIdentifier organizationIdentifier))
-            {
-                return Problems.PartyNotFound.Create([new("organizationIdentifier", organizationIdentifier.ToString())]);
-            }
-
-            if (request.TryGetValue(out PersonIdentifier personIdentifier))
-            {
-                return Problems.PartyNotFound.Create([new("personIdentifier", personIdentifier.ToString())]);
-            }
-
-            return Problems.PartyNotFound.Create([new("identifier", lookupValue)]);
-        }
-
-        return party;
-    }
-}
-
-/// <summary>
 /// Lookup v1 party information from the local A3 database.
 /// </summary>
 internal sealed class LookupV1PartyFromDBRequestHandler(IUnitOfWorkManager manager)

@@ -14,20 +14,10 @@ namespace Altinn.Register.IntegrationTests.Controllers;
 public class PartiesControllerTests
     : IntegrationTestBase
 {
-    [Theory]
-    [CombinatorialData]
-    public async Task GetParty_ValidTokenRequestForExistingParty_ReturnsParty(TestApiSource source)
+    [Fact]
+    public async Task GetParty_ValidTokenRequestForExistingParty_ReturnsParty()
     {
         var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties/{partyId}")
-                .WithRouteValue("partyId", person.PartyId.Value.ToString())
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(person)));
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{person.PartyId.Value}")
             .WithPersonToken(person)
@@ -49,20 +39,10 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetParty_ValidTokenRequestForExistingOrganization_ReturnsParty(TestApiSource source)
+    [Fact]
+    public async Task GetParty_ValidTokenRequestForExistingOrganization_ReturnsParty()
     {
         var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties/{partyId}")
-                .WithRouteValue("partyId", org.PartyId.Value.ToString())
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(org)));
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{org.PartyId.Value}")
             .WithOrganizationToken(org.OrganizationIdentifier.Value!, orgCode: "ttd")
@@ -85,21 +65,11 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetParty_ValidTokenRequestForExistingSelfIdentifiedUser_ReturnsParty(TestApiSource source)
+    [Fact]
+    public async Task GetParty_ValidTokenRequestForExistingSelfIdentifiedUser_ReturnsParty()
     {
         var siUser = await Setup((uow, ct) => uow.CreateSelfIdentifiedUser(cancellationToken: ct));
         var expectedName = V1PartyMapper.ToV1Party(siUser).Name;
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties/{partyId}")
-                .WithRouteValue("partyId", siUser.PartyId.Value.ToString())
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(siUser)));
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{siUser.PartyId.Value}")
             .WithOrganizationToken(OrganizationIdentifier.Parse("991825827"), orgCode: "ttd")
@@ -123,11 +93,8 @@ public class PartiesControllerTests
     [Theory]
     [CombinatorialData]
     public async Task GetParty_InvalidPartyId_ReturnsValidationProblem(
-        TestApiSource source,
         [CombinatorialValues(0, -1)] int partyId)
     {
-        SetSource(source);
-
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{partyId}")
             .WithOrganizationToken(OrganizationIdentifier.Parse("991825827"), orgCode: "ttd")
             .WithPlatformToken();
@@ -138,9 +105,8 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidPartyId.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetParty_ValidUserTokenRequestForNonExistingParty_ReturnsUnauthorized(TestApiSource source)
+    [Fact]
+    public async Task GetParty_ValidUserTokenRequestForNonExistingParty_ReturnsUnauthorized()
     {
         var (user, partyId) = await Setup(async (uow, ct) =>
         {
@@ -149,15 +115,6 @@ public class PartiesControllerTests
 
             return (createdUser, (int)nextPartyId);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties/{partyId}")
-                .WithRouteValue("partyId", partyId.ToString())
-                .Respond(HttpStatusCode.NotFound);
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{partyId}")
             .WithPersonToken(user)
@@ -168,9 +125,8 @@ public class PartiesControllerTests
         await response.ShouldHaveStatusCode(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetParty_ValidOrgTokenRequestForNonExistingParty_ReturnsNotFound(TestApiSource source)
+    [Fact]
+    public async Task GetParty_ValidOrgTokenRequestForNonExistingParty_ReturnsNotFound()
     {
         var (org, partyId) = await Setup(async (uow, ct) =>
         {
@@ -179,15 +135,6 @@ public class PartiesControllerTests
 
             return (createdOrg, (int)nextPartyId);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties/{partyId}")
-                .WithRouteValue("partyId", partyId.ToString())
-                .Respond(HttpStatusCode.NotFound);
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{partyId}")
             .WithOrganizationToken(org.OrganizationIdentifier.Value!, orgCode: "ttd")
@@ -200,12 +147,10 @@ public class PartiesControllerTests
         content.ErrorCode.ShouldBe(Problems.PartyNotFound.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetParty_InvalidToken_ReturnsUnauthorized(TestApiSource source)
+    [Fact]
+    public async Task GetParty_InvalidToken_ReturnsUnauthorized()
     {
         var partyId = await Setup(async (uow, ct) => (int)await uow.GetNextPartyId(ct));
-        SetSource(source);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{partyId}")
             .WithPlatformToken();
@@ -216,12 +161,10 @@ public class PartiesControllerTests
         await response.ShouldHaveStatusCode(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetParty_MissingAccessToken_ReturnsForbidden(TestApiSource source)
+    [Fact]
+    public async Task GetParty_MissingAccessToken_ReturnsForbidden()
     {
         var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
-        SetSource(source);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{person.PartyId.Value}")
             .WithPersonToken(person);
@@ -232,39 +175,9 @@ public class PartiesControllerTests
     }
 
     [Fact]
-    public async Task GetParty_EndpointSourceOverride_UsesEndpointSource()
+    public async Task GetPartyByUuid_ValidTokenRequestForExistingParty_ReturnsParty()
     {
         var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
-
-        SetSource(TestApiSource.A2);
-        SetSourceForEndpoint("parties/get/by-id", TestApiSource.DB);
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{person.PartyId.Value}")
-            .WithPersonToken(person)
-            .WithPlatformToken();
-
-        var response = await HttpClient.SendAsync(request, CancellationToken);
-
-        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
-        var actual = await response.ShouldHaveJsonContent<Contracts.V1.Party>();
-        actual.PartyId.ShouldBe((int)person.PartyId.Value);
-        actual.PartyUuid.ShouldBe(person.PartyUuid.Value);
-    }
-
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyByUuid_ValidTokenRequestForExistingParty_ReturnsParty(TestApiSource source)
-    {
-        var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties")
-                .WithQuery("partyuuid", person.PartyUuid.Value.ToString())
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(person)));
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{person.PartyUuid.Value}")
             .WithPersonToken(person)
@@ -286,20 +199,10 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyByUuid_ValidTokenRequestForExistingOrganization_ReturnsParty(TestApiSource source)
+    [Fact]
+    public async Task GetPartyByUuid_ValidTokenRequestForExistingOrganization_ReturnsParty()
     {
         var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties")
-                .WithQuery("partyuuid", org.PartyUuid.Value.ToString())
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(org)));
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{org.PartyUuid.Value}")
             .WithOrganizationToken(org.OrganizationIdentifier.Value!, orgCode: "ttd")
@@ -322,24 +225,14 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyByUuid_ValidTokenRequestForExistingSelfIdentifiedUser_ReturnsParty(TestApiSource source)
+    [Fact]
+    public async Task GetPartyByUuid_ValidTokenRequestForExistingSelfIdentifiedUser_ReturnsParty()
     {
         const string email = "idporten-email-user@example.com";
         var siUser = await Setup((uow, ct) => uow.CreateSelfIdentifiedUser(
             type: SelfIdentifiedUserType.IdPortenEmail,
             email: email,
             cancellationToken: ct));
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties")
-                .WithQuery("partyuuid", siUser.PartyUuid.Value.ToString())
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(siUser)));
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{siUser.PartyUuid.Value}")
             .WithOrganizationToken(OrganizationIdentifier.Parse("991825827"), orgCode: "ttd")
@@ -360,9 +253,8 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyByUuid_ValidUserTokenRequestForNonExistingParty_ReturnsUnauthorized(TestApiSource source)
+    [Fact]
+    public async Task GetPartyByUuid_ValidUserTokenRequestForNonExistingParty_ReturnsUnauthorized()
     {
         var (user, partyUuid) = await Setup(async (uow, ct) =>
         {
@@ -371,15 +263,6 @@ public class PartiesControllerTests
 
             return (createdUser, nextPartyUuid);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties")
-                .WithQuery("partyuuid", partyUuid.ToString())
-                .Respond(HttpStatusCode.NotFound);
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{partyUuid}")
             .WithPersonToken(user)
@@ -390,9 +273,8 @@ public class PartiesControllerTests
         await response.ShouldHaveStatusCode(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyByUuid_ValidOrgTokenRequestForNonExistingParty_ReturnsNotFound(TestApiSource source)
+    [Fact]
+    public async Task GetPartyByUuid_ValidOrgTokenRequestForNonExistingParty_ReturnsNotFound()
     {
         var (org, partyUuid) = await Setup(async (uow, ct) =>
         {
@@ -401,15 +283,6 @@ public class PartiesControllerTests
 
             return (createdOrg, nextPartyUuid);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Get, "/parties")
-                .WithQuery("partyuuid", partyUuid.ToString())
-                .Respond(HttpStatusCode.NotFound);
-        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{partyUuid}")
             .WithOrganizationToken(org.OrganizationIdentifier.Value!, orgCode: "ttd")
@@ -422,17 +295,14 @@ public class PartiesControllerTests
         content.ErrorCode.ShouldBe(Problems.PartyNotFound.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyByUuid_InvalidToken_ReturnsUnauthorized(TestApiSource source)
+    [Fact]
+    public async Task GetPartyByUuid_InvalidToken_ReturnsUnauthorized()
     {
         var partyUuid = await Setup(async (uow, ct) =>
         {
             var person = await uow.CreatePerson(cancellationToken: ct);
             return person.PartyUuid.Value;
         });
-
-        SetSource(source);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{partyUuid}")
             .WithPlatformToken();
@@ -443,12 +313,10 @@ public class PartiesControllerTests
         await response.ShouldHaveStatusCode(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyByUuid_MissingAccessToken_ReturnsForbidden(TestApiSource source)
+    [Fact]
+    public async Task GetPartyByUuid_MissingAccessToken_ReturnsForbidden()
     {
         var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
-        SetSource(source);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{person.PartyUuid.Value}")
             .WithPersonToken(person);
@@ -459,28 +327,7 @@ public class PartiesControllerTests
     }
 
     [Fact]
-    public async Task GetPartyByUuid_EndpointSourceOverride_UsesEndpointSource()
-    {
-        var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
-
-        SetSource(TestApiSource.A2);
-        SetSourceForEndpoint("parties/get/by-uuid", TestApiSource.DB);
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{person.PartyUuid.Value}")
-            .WithPersonToken(person)
-            .WithPlatformToken();
-
-        var response = await HttpClient.SendAsync(request, CancellationToken);
-
-        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
-        var actual = await response.ShouldHaveJsonContent<Contracts.V1.Party>();
-        actual.PartyId.ShouldBe((int)person.PartyId.Value);
-        actual.PartyUuid.ShouldBe(person.PartyUuid.Value);
-    }
-
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyListById_ReturnsPartyList(TestApiSource source)
+    public async Task GetPartyListById_ReturnsPartyList()
     {
         var (person1, person2) = await Setup(async (uow, ct) =>
         {
@@ -488,19 +335,6 @@ public class PartiesControllerTests
             var second = await uow.CreatePerson(cancellationToken: ct);
             return (first, second);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties")
-                .WithQuery("fetchSubUnits", "False")
-                .Respond(() => JsonContent.Create(new[]
-                {
-                    V1PartyMapper.ToV1Party(person1),
-                    V1PartyMapper.ToV1Party(person2),
-                }));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/partylist",
@@ -517,9 +351,8 @@ public class PartiesControllerTests
                 ignoreOrder: true);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyListById_FetchSubUnits_ReturnsPartyListWithSubUnits(TestApiSource source)
+    [Fact]
+    public async Task GetPartyListById_FetchSubUnits_ReturnsPartyListWithSubUnits()
     {
         var (parent1, parent1Children, parent2, parent2Children) = await Setup(async (uow, ct) =>
         {
@@ -541,19 +374,6 @@ public class PartiesControllerTests
 
             return (parent1, parent1Children, parent2, parent2Children);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties")
-                .WithQuery("fetchSubUnits", "True")
-                .Respond(() => JsonContent.Create(new[]
-                {
-                    V1PartyMapper.ToV1Party(parent1, parent1Children),
-                    V1PartyMapper.ToV1Party(parent2, parent2Children),
-                }));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/partylist?fetchSubUnits=true",
@@ -582,20 +402,10 @@ public class PartiesControllerTests
             .ShouldBe(parent2Children.Select(child => (int)child.PartyId.Value), ignoreOrder: true);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyListById_NoMatches_ReturnsNotFound(TestApiSource source)
+    [Fact]
+    public async Task GetPartyListById_NoMatches_ReturnsNotFound()
     {
         var partyId = await Setup(async (uow, ct) => (int)await uow.GetNextPartyId(ct));
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties")
-                .WithQuery("fetchSubUnits", "False")
-                .Respond(() => JsonContent.Create(Array.Empty<Contracts.V1.Party>()));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/partylist",
@@ -606,26 +416,7 @@ public class PartiesControllerTests
     }
 
     [Fact]
-    public async Task GetPartyListById_EndpointSourceOverride_UsesEndpointSource()
-    {
-        var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
-
-        SetSource(TestApiSource.A2);
-        SetSourceForEndpoint("parties/partylist/by-id", TestApiSource.DB);
-
-        var response = await HttpClient.PostAsJsonAsync(
-            "register/api/v1/parties/partylist",
-            new[] { (int)person.PartyId.Value },
-            CancellationToken);
-
-        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
-        var actual = await response.ShouldHaveJsonContent<List<Contracts.V1.Party>>();
-        actual.Select(static party => party.PartyId).ShouldBe([(int)person.PartyId.Value]);
-    }
-
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyListByUuid_ReturnsPartyList(TestApiSource source)
+    public async Task GetPartyListByUuid_ReturnsPartyList()
     {
         var (person1, person2) = await Setup(async (uow, ct) =>
         {
@@ -633,19 +424,6 @@ public class PartiesControllerTests
             var second = await uow.CreatePerson(cancellationToken: ct);
             return (first, second);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties/byuuid")
-                .WithQuery("fetchSubUnits", "False")
-                .Respond(() => JsonContent.Create(new[]
-                {
-                    V1PartyMapper.ToV1Party(person1),
-                    V1PartyMapper.ToV1Party(person2),
-                }));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/partylistbyuuid",
@@ -662,9 +440,8 @@ public class PartiesControllerTests
                 ignoreOrder: true);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyListByUuid_FetchSubUnits_ReturnsPartyListWithSubUnits(TestApiSource source)
+    [Fact]
+    public async Task GetPartyListByUuid_FetchSubUnits_ReturnsPartyListWithSubUnits()
     {
         var (parent1, parent1Children, parent2, parent2Children) = await Setup(async (uow, ct) =>
         {
@@ -686,19 +463,6 @@ public class PartiesControllerTests
 
             return (parent1, parent1Children, parent2, parent2Children);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties/byuuid")
-                .WithQuery("fetchSubUnits", "True")
-                .Respond(() => JsonContent.Create(new[]
-                {
-                    V1PartyMapper.ToV1Party(parent1, parent1Children),
-                    V1PartyMapper.ToV1Party(parent2, parent2Children),
-                }));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/partylistbyuuid?fetchSubUnits=true",
@@ -727,20 +491,10 @@ public class PartiesControllerTests
             .ShouldBe(parent2Children.Select(child => child.PartyUuid.Value), ignoreOrder: true);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyListByUuid_NoMatches_ReturnsEmptyList(TestApiSource source)
+    [Fact]
+    public async Task GetPartyListByUuid_NoMatches_ReturnsEmptyList()
     {
         var partyUuid = Guid.NewGuid();
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties/byuuid")
-                .WithQuery("fetchSubUnits", "False")
-                .Respond(() => JsonContent.Create(Array.Empty<Contracts.V1.Party>()));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/partylistbyuuid",
@@ -753,37 +507,10 @@ public class PartiesControllerTests
     }
 
     [Fact]
-    public async Task GetPartyListByUuid_EndpointSourceOverride_UsesEndpointSource()
-    {
-        var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
-
-        SetSource(TestApiSource.A2);
-        SetSourceForEndpoint("parties/partylist/by-uuid", TestApiSource.DB);
-
-        var response = await HttpClient.PostAsJsonAsync(
-            "register/api/v1/parties/partylistbyuuid",
-            new[] { person.PartyUuid.Value },
-            CancellationToken);
-
-        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
-        var actual = await response.ShouldHaveJsonContent<List<Contracts.V1.Party>>();
-        actual.Select(static party => party.PartyUuid).ShouldBe([person.PartyUuid.Value]);
-    }
-
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyLookup_ValidTokenRequestForExistingOrganization_ReturnsParty(TestApiSource source)
+    public async Task PostPartyLookup_ValidTokenRequestForExistingOrganization_ReturnsParty()
     {
         var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
         var orgNo = org.OrganizationIdentifier.Value!.ToString();
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties/lookupObject")
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(org)));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/lookup",
@@ -811,20 +538,11 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyLookup_ValidTokenRequestForExistingPerson_ReturnsParty(TestApiSource source)
+    [Fact]
+    public async Task PostPartyLookup_ValidTokenRequestForExistingPerson_ReturnsParty()
     {
         var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
         var ssn = person.PersonIdentifier.Value!.ToString();
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties/lookupObject")
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(person)));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/lookup",
@@ -853,19 +571,10 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyLookup_ValidTokenRequestForNonExistingOrganization_ReturnsNotFound(TestApiSource source)
+    [Fact]
+    public async Task PostPartyLookup_ValidTokenRequestForNonExistingOrganization_ReturnsNotFound()
     {
         var orgNo = await GetRequiredService<RegisterTestDataGenerator>().GetNewOrgNumber(CancellationToken);
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties/lookupObject")
-                .Respond(HttpStatusCode.NotFound);
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/lookup",
@@ -875,12 +584,10 @@ public class PartiesControllerTests
         await response.ShouldHaveStatusCode(HttpStatusCode.NotFound);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyLookup_InvalidToken_ReturnsUnauthorized(TestApiSource source)
+    [Fact]
+    public async Task PostPartyLookup_InvalidToken_ReturnsUnauthorized()
     {
         var orgNo = await GetRequiredService<RegisterTestDataGenerator>().GetNewOrgNumber(CancellationToken);
-        SetSource(source);
 
         var request = new HttpRequestMessage(HttpMethod.Post, "register/api/v1/parties/lookup")
         {
@@ -893,14 +600,11 @@ public class PartiesControllerTests
         await response.ShouldHaveStatusCode(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyLookup_InvalidOrgNo_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyLookup_InvalidOrgNo_ReturnsValidationProblem()
     {
         var validOrgNo = (await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct))).OrganizationIdentifier.Value!.ToString();
         var invalidOrgNo = ChangeLastDigit(validOrgNo);
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/lookup",
@@ -911,14 +615,11 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidOrganizationNumber.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyLookup_InvalidSsn_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyLookup_InvalidSsn_ReturnsValidationProblem()
     {
         var validSsn = (await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct))).PersonIdentifier.Value!.ToString();
         var invalidSsn = ChangeLastDigit(validSsn);
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/lookup",
@@ -929,12 +630,9 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidPersonNumber.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyLookup_MissingIdentifiers_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyLookup_MissingIdentifiers_ReturnsValidationProblem()
     {
-        SetSource(source);
-
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/lookup",
             new Contracts.V1.PartyLookup(),
@@ -944,9 +642,8 @@ public class PartiesControllerTests
         await AssertValidationError(response, StdValidationErrors.Required.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyLookup_BothIdentifiersProvided_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyLookup_BothIdentifiersProvided_ReturnsValidationProblem()
     {
         var (person, org) = await Setup(async (uow, ct) =>
         {
@@ -955,8 +652,6 @@ public class PartiesControllerTests
 
             return (createdPerson, createdOrg);
         });
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/lookup",
@@ -972,42 +667,10 @@ public class PartiesControllerTests
     }
 
     [Fact]
-    public async Task PostPartyLookup_EndpointSourceOverride_UsesEndpointSource()
+    public async Task PostPartyNamesLookup_ValidTokenRequestForExistingOrganization_ReturnsPartyName()
     {
         var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
         var orgNo = org.OrganizationIdentifier.Value!.ToString();
-
-        SetSource(TestApiSource.A2);
-        SetSourceForEndpoint("parties/lookup", TestApiSource.DB);
-
-        var response = await HttpClient.PostAsJsonAsync(
-            "register/api/v1/parties/lookup",
-            new Contracts.V1.PartyLookup { OrgNo = orgNo },
-            CancellationToken);
-
-        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
-        var actual = await response.ShouldHaveJsonContent<Contracts.V1.Party>();
-        actual.ShouldSatisfyAllConditions([
-            (Contracts.V1.Party p) => p.PartyTypeName.ShouldBe(Contracts.V1.PartyType.Organisation),
-            (Contracts.V1.Party p) => p.OrgNumber.ShouldBe(orgNo),
-            (Contracts.V1.Party p) => p.Organization.ShouldNotBeNull(),
-        ]);
-    }
-
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_ValidTokenRequestForExistingOrganization_ReturnsPartyName(TestApiSource source)
-    {
-        var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
-        var orgNo = org.OrganizationIdentifier.Value!.ToString();
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties/lookupObject")
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(org)));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
@@ -1031,20 +694,11 @@ public class PartiesControllerTests
     [Theory]
     [CombinatorialData]
     public async Task PostPartyNamesLookup_QueryParameterHandling_ReturnsExpectedPersonName(
-        TestApiSource source,
         [CombinatorialMemberData(nameof(PartyNamesLookupQueryParameterHandlingData))]
         PartyNamesLookupQueryParameterHandling queryParameters)
     {
         var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
         var ssn = person.PersonIdentifier.Value!.ToString();
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IV1PartyService>()
-                .Expect(HttpMethod.Post, "/parties/lookupObject")
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Party(person)));
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             $"register/api/v1/parties/nameslookup{queryParameters.QueryString}",
@@ -1073,9 +727,8 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_ValidTokenRequestForExistingOrganizations_ReturnsPartyNames(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_ValidTokenRequestForExistingOrganizations_ReturnsPartyNames()
     {
         var (org1, org2) = await Setup(async (uow, ct) =>
         {
@@ -1085,15 +738,6 @@ public class PartiesControllerTests
             return (createdOrg1, createdOrg2);
         });
         var orgNumbers = new[] { org1.OrganizationIdentifier.Value!.ToString(), org2.OrganizationIdentifier.Value!.ToString() };
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            ConfigureA2PartyLookupResponses([
-                V1PartyMapper.ToV1Party(org1),
-                V1PartyMapper.ToV1Party(org2),
-            ]);
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
@@ -1128,21 +772,12 @@ public class PartiesControllerTests
             .ShouldBe(expected, ignoreOrder: true);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_PartialUnknownInput_ReturnsNullNameForUnknownParty(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_PartialUnknownInput_ReturnsNullNameForUnknownParty()
     {
         var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
         var validOrgNo = org.OrganizationIdentifier.Value!.ToString();
         var unknownOrgNo = (await GetRequiredService<RegisterTestDataGenerator>().GetNewOrgNumber(CancellationToken)).ToString();
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            ConfigureA2PartyLookupResponses([
-                V1PartyMapper.ToV1Party(org),
-            ]);
-        }
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
@@ -1164,61 +799,6 @@ public class PartiesControllerTests
             {
                 OrgNo = unknownOrgNo,
                 Name = null,
-            },
-            new Contracts.V1.PartyName
-            {
-                OrgNo = validOrgNo,
-                Name = org.DisplayName.Value,
-            },
-        };
-
-        actual.PartyNames.ShouldNotBeNull();
-        actual.PartyNames!
-            .ShouldBe(expected, ignoreOrder: true);
-    }
-
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_UnknownAndDuplicateInputs_PreservesDuplicatesAndUnknowns(TestApiSource source)
-    {
-        var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
-        var validOrgNo = org.OrganizationIdentifier.Value!.ToString();
-        var unknownOrgNo = (await GetRequiredService<RegisterTestDataGenerator>().GetNewOrgNumber(CancellationToken)).ToString();
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            ConfigureA2PartyLookupResponses([
-                V1PartyMapper.ToV1Party(org),
-            ]);
-        }
-
-        var response = await HttpClient.PostAsJsonAsync(
-            "register/api/v1/parties/nameslookup",
-            new Contracts.V1.PartyNamesLookup
-            {
-                Parties =
-                [
-                    new() { OrgNo = unknownOrgNo },
-                    new() { OrgNo = validOrgNo },
-                    new() { OrgNo = validOrgNo },
-                ],
-            },
-            CancellationToken);
-
-        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
-        var actual = await response.ShouldHaveJsonContent<Contracts.V1.PartyNamesLookupResult>();
-        var expected = new[]
-        {
-            new Contracts.V1.PartyName
-            {
-                OrgNo = unknownOrgNo,
-                Name = null,
-            },
-            new Contracts.V1.PartyName
-            {
-                OrgNo = validOrgNo,
-                Name = org.DisplayName.Value,
             },
             new Contracts.V1.PartyName
             {
@@ -1233,43 +813,58 @@ public class PartiesControllerTests
     }
 
     [Fact]
-    public async Task PostPartyNamesLookup_EndpointSourceOverride_UsesEndpointSource()
+    public async Task PostPartyNamesLookup_UnknownAndDuplicateInputs_PreservesDuplicatesAndUnknowns()
     {
         var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
-        var orgNo = org.OrganizationIdentifier.Value!.ToString();
-
-        SetSource(TestApiSource.A2);
-        SetSourceForEndpoint("parties/nameslookup", TestApiSource.DB);
+        var validOrgNo = org.OrganizationIdentifier.Value!.ToString();
+        var unknownOrgNo = (await GetRequiredService<RegisterTestDataGenerator>().GetNewOrgNumber(CancellationToken)).ToString();
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
             new Contracts.V1.PartyNamesLookup
             {
-                Parties = [new() { OrgNo = orgNo }],
+                Parties =
+                [
+                    new() { OrgNo = unknownOrgNo },
+                    new() { OrgNo = validOrgNo },
+                    new() { OrgNo = validOrgNo },
+                ],
             },
             CancellationToken);
 
         await response.ShouldHaveStatusCode(HttpStatusCode.OK);
         var actual = await response.ShouldHaveJsonContent<Contracts.V1.PartyNamesLookupResult>();
-        actual.PartyNames.ShouldBe([
+        var expected = new[]
+        {
             new Contracts.V1.PartyName
             {
-                OrgNo = orgNo,
+                OrgNo = unknownOrgNo,
+                Name = null,
+            },
+            new Contracts.V1.PartyName
+            {
+                OrgNo = validOrgNo,
                 Name = org.DisplayName.Value,
-            }
-        ]);
+            },
+            new Contracts.V1.PartyName
+            {
+                OrgNo = validOrgNo,
+                Name = org.DisplayName.Value,
+            },
+        };
+
+        actual.PartyNames.ShouldNotBeNull();
+        actual.PartyNames!
+            .ShouldBe(expected, ignoreOrder: true);
     }
 
     [Theory]
     [CombinatorialData]
     public async Task PostPartyNamesLookup_InvalidQueryParameter_ReturnsBadRequest(
-        TestApiSource source,
         [CombinatorialMemberData(nameof(PartyNamesLookupInvalidQueryParameters))] string queryString)
     {
         var person = await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct));
         var ssn = person.PersonIdentifier.Value!.ToString();
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             $"register/api/v1/parties/nameslookup{queryString}",
@@ -1282,12 +877,9 @@ public class PartiesControllerTests
         await response.ShouldHaveStatusCode(HttpStatusCode.BadRequest);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_MissingIdentifiers_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_MissingIdentifiers_ReturnsValidationProblem()
     {
-        SetSource(source);
-
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
             new Contracts.V1.PartyNamesLookup
@@ -1300,9 +892,8 @@ public class PartiesControllerTests
         await AssertValidationError(response, StdValidationErrors.Required.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_BothIdentifiersProvided_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_BothIdentifiersProvided_ReturnsValidationProblem()
     {
         var (person, org) = await Setup(async (uow, ct) =>
         {
@@ -1311,8 +902,6 @@ public class PartiesControllerTests
 
             return (createdPerson, createdOrg);
         });
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
@@ -1333,14 +922,11 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.MutuallyExclusive.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_InvalidOrgNo_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_InvalidOrgNo_ReturnsValidationProblem()
     {
         var validOrgNo = (await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct))).OrganizationIdentifier.Value!.ToString();
         var invalidOrgNo = ChangeLastDigit(validOrgNo);
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
@@ -1354,14 +940,11 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidOrganizationNumber.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_InvalidSsn_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_InvalidSsn_ReturnsValidationProblem()
     {
         var validSsn = (await Setup((uow, ct) => uow.CreatePerson(cancellationToken: ct))).PersonIdentifier.Value!.ToString();
         var invalidSsn = ChangeLastDigit(validSsn);
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
@@ -1375,15 +958,12 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidPersonNumber.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_InvalidSecondItem_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_InvalidSecondItem_ReturnsValidationProblem()
     {
         var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
         var validOrgNo = org.OrganizationIdentifier.Value!.ToString();
         var invalidOrgNo = ChangeLastDigit(validOrgNo);
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
@@ -1401,15 +981,12 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidOrganizationNumber.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_InvalidFirstItem_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_InvalidFirstItem_ReturnsValidationProblem()
     {
         var org = await Setup((uow, ct) => uow.CreateOrg(cancellationToken: ct));
         var validOrgNo = org.OrganizationIdentifier.Value!.ToString();
         var invalidOrgNo = ChangeLastDigit(validOrgNo);
-
-        SetSource(source);
 
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
@@ -1427,12 +1004,9 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidOrganizationNumber.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_MultipleInvalidItems_ReturnsAllValidationErrors(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_MultipleInvalidItems_ReturnsAllValidationErrors()
     {
-        SetSource(source);
-
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
             new Contracts.V1.PartyNamesLookup
@@ -1456,12 +1030,9 @@ public class PartiesControllerTests
         actual.Errors.ShouldContain(e => e.ErrorCode == ValidationErrors.MutuallyExclusive.ErrorCode);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_NullItem_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_NullItem_ReturnsValidationProblem()
     {
-        SetSource(source);
-
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
             new
@@ -1484,12 +1055,9 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task PostPartyNamesLookup_TooManyItems_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task PostPartyNamesLookup_TooManyItems_ReturnsValidationProblem()
     {
-        SetSource(source);
-
         var response = await HttpClient.PostAsJsonAsync(
             "register/api/v1/parties/nameslookup",
             new Contracts.V1.PartyNamesLookup
@@ -1509,9 +1077,8 @@ public class PartiesControllerTests
         ]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyIdentifiers_MixedIdentifierTypes_ReturnsPartyIdentifiers(TestApiSource source)
+    [Fact]
+    public async Task GetPartyIdentifiers_MixedIdentifierTypes_ReturnsPartyIdentifiers()
     {
         var (byId, byUuid, byOrgNo) = await Setup(async (uow, ct) =>
         {
@@ -1521,16 +1088,6 @@ public class PartiesControllerTests
 
             return (person, secondPerson, organization);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            ConfigureA2PartyIdentifiersResponses([
-                V1PartyMapper.ToV1Party(byId),
-                V1PartyMapper.ToV1Party(byUuid),
-                V1PartyMapper.ToV1Party(byOrgNo),
-            ]);
-        }
 
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
@@ -1555,12 +1112,9 @@ public class PartiesControllerTests
         actual.ShouldContain(expected[2]);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyIdentifiers_InvalidIds_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task GetPartyIdentifiers_InvalidIds_ReturnsValidationProblem()
     {
-        SetSource(source);
-
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
             "register/api/v1/parties/identifiers?ids=not-an-id")
@@ -1573,12 +1127,9 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidPartyId.ErrorCode, "$QUERY/ids");
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyIdentifiers_InvalidUuids_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task GetPartyIdentifiers_InvalidUuids_ReturnsValidationProblem()
     {
-        SetSource(source);
-
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
             "register/api/v1/parties/identifiers?uuids=not-a-uuid")
@@ -1591,12 +1142,9 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidPartyUuid.ErrorCode, "$QUERY/uuids");
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyIdentifiers_InvalidOrganizationNumbers_ReturnsValidationProblem(TestApiSource source)
+    [Fact]
+    public async Task GetPartyIdentifiers_InvalidOrganizationNumbers_ReturnsValidationProblem()
     {
-        SetSource(source);
-
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
             "register/api/v1/parties/identifiers?orgs=not-an-org-number")
@@ -1609,9 +1157,8 @@ public class PartiesControllerTests
         await AssertValidationError(response, ValidationErrors.InvalidOrganizationNumber.ErrorCode, "$QUERY/orgs");
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPartyIdentifiers_MixedQueryFormat_ReturnsPartyIdentifiers(TestApiSource source)
+    [Fact]
+    public async Task GetPartyIdentifiers_MixedQueryFormat_ReturnsPartyIdentifiers()
     {
         var (first, second, third) = await Setup(async (uow, ct) =>
         {
@@ -1621,16 +1168,6 @@ public class PartiesControllerTests
 
             return (person, secondPerson, thirdPerson);
         });
-
-        SetSource(source);
-        if (source == TestApiSource.A2)
-        {
-            ConfigureA2PartyIdentifiersResponses([
-                V1PartyMapper.ToV1Party(first),
-                V1PartyMapper.ToV1Party(second),
-                V1PartyMapper.ToV1Party(third),
-            ]);
-        }
 
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
@@ -1655,72 +1192,6 @@ public class PartiesControllerTests
         actual.ShouldContain(expected[2]);
     }
 
-    [Fact]
-    public async Task GetPartyIdentifiers_EndpointSourceOverride_UsesEndpointSource()
-    {
-        var (person, organization) = await Setup(async (uow, ct) =>
-        {
-            var createdPerson = await uow.CreatePerson(cancellationToken: ct);
-            var createdOrganization = await uow.CreateOrg(cancellationToken: ct);
-
-            return (createdPerson, createdOrganization);
-        });
-
-        SetSource(TestApiSource.A2);
-        SetSourceForEndpoint("parties/get-identifiers", TestApiSource.DB);
-
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            $"register/api/v1/parties/identifiers?ids={person.PartyId.Value}&orgs={organization.OrganizationIdentifier.Value!}")
-            .WithOrganizationToken(organization.OrganizationIdentifier.Value!, orgCode: "ttd")
-            .WithPlatformToken();
-
-        var response = await HttpClient.SendAsync(request, CancellationToken);
-
-        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
-        var actual = await response.Content.ReadFromJsonAsAsyncEnumerable<PartyIdentifiers>(cancellationToken: CancellationToken).ToListAsync(CancellationToken);
-        var expected = new[]
-        {
-            CreatePartyIdentifiers(V1PartyMapper.ToV1Party(person)),
-            CreatePartyIdentifiers(V1PartyMapper.ToV1Party(organization)),
-        };
-
-        actual.Count.ShouldBe(expected.Length);
-        actual.ShouldContain(expected[0]);
-        actual.ShouldContain(expected[1]);
-    }
-
-    private void SetSource(TestApiSource source)
-    {
-        SetSourceString(source switch
-        {
-            TestApiSource.A2 => "a2",
-            TestApiSource.DB => "db",
-            _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
-        });
-    }
-
-    private void SetSourceForEndpoint(string endpointName, TestApiSource source)
-    {
-        var sourceString = source switch
-        {
-            TestApiSource.A2 => "a2",
-            TestApiSource.DB => "db",
-            _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
-        };
-
-        Configuration.AddInMemoryCollection([
-            new($"Altinn:register:ApiSource:Endpoints:{endpointName}", sourceString),
-        ]);
-    }
-
-    private void SetSourceString(string sourceString)
-    {
-        Configuration.AddInMemoryCollection([
-            new("Altinn:register:ApiSource:Default", sourceString),
-        ]);
-    }
-
     public static IEnumerable<PartyNamesLookupQueryParameterHandling> PartyNamesLookupQueryParameterHandlingData()
     {
         yield return new(string.Empty, false);
@@ -1732,81 +1203,6 @@ public class PartiesControllerTests
     {
         yield return "?partyComponentOption=none";
         yield return "?partyComponentOption=non-existent";
-    }
-
-    private void ConfigureA2PartyLookupResponses(IEnumerable<Contracts.V1.Party> parties)
-    {
-        var partiesByLookupValue = parties
-            .SelectMany(static party =>
-            {
-                var values = new List<KeyValuePair<string, Contracts.V1.Party>>(2);
-                if (!string.IsNullOrEmpty(party.OrgNumber))
-                {
-                    values.Add(new(party.OrgNumber, party));
-                }
-
-                if (!string.IsNullOrEmpty(party.SSN))
-                {
-                    values.Add(new(party.SSN, party));
-                }
-
-                return values;
-            })
-            .ToDictionary(static pair => pair.Key, static pair => pair.Value, StringComparer.Ordinal);
-
-        FakeHttpHandlers.For<IV1PartyService>().Fallback.Respond(
-            async (HttpRequestMessage request, CancellationToken cancellationToken) =>
-            {
-                var lookupValue = await request.Content!.ReadFromJsonAsync<string>(cancellationToken: cancellationToken);
-                if (lookupValue is not null && partiesByLookupValue.TryGetValue(lookupValue, out var party))
-                {
-                    return new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        Content = JsonContent.Create(party),
-                    };
-                }
-
-                return new HttpResponseMessage(HttpStatusCode.NotFound);
-            });
-    }
-
-    private void ConfigureA2PartyIdentifiersResponses(IEnumerable<Contracts.V1.Party> parties)
-    {
-        var partiesById = parties
-            .Where(static party => party.PartyId > 0)
-            .ToDictionary(static party => party.PartyId);
-        var partiesByUuid = parties
-            .ToDictionary(static party => party.PartyUuid);
-        var partiesByOrganizationNumber = parties
-            .Where(static party => !string.IsNullOrEmpty(party.OrgNumber))
-            .ToDictionary(static party => party.OrgNumber!, StringComparer.Ordinal);
-
-        FakeHttpHandlers.For<IV1PartyService>()
-            .Fallback.Respond(async (HttpRequestMessage request, CancellationToken cancellationToken) =>
-            {
-                var path = request.RequestUri?.AbsolutePath;
-                object response = path switch
-                {
-                    { } value when value.EndsWith("/parties", StringComparison.Ordinal) => (await request.Content!.ReadFromJsonAsync<IReadOnlyList<int>>(cancellationToken: cancellationToken) ?? [])
-                        .Where(partiesById.ContainsKey)
-                        .Select(id => partiesById[id])
-                        .ToArray(),
-                    { } value when value.EndsWith("/parties/byuuid", StringComparison.Ordinal) => (await request.Content!.ReadFromJsonAsync<IReadOnlyList<Guid>>(cancellationToken: cancellationToken) ?? [])
-                        .Where(partiesByUuid.ContainsKey)
-                        .Select(uuid => partiesByUuid[uuid])
-                        .ToArray(),
-                    { } value when value.EndsWith("/parties/byssnorgnumber", StringComparison.Ordinal) => (await request.Content!.ReadFromJsonAsync<IReadOnlyList<string>>(cancellationToken: cancellationToken) ?? [])
-                        .Where(partiesByOrganizationNumber.ContainsKey)
-                        .Select(orgNumber => partiesByOrganizationNumber[orgNumber])
-                        .ToArray(),
-                    _ => throw new InvalidOperationException($"Unexpected A2 request path '{path}'."),
-                };
-
-                return new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = JsonContent.Create(response),
-                };
-            });
     }
 
     private static PartyIdentifiers CreatePartyIdentifiers(Contracts.V1.Party party)

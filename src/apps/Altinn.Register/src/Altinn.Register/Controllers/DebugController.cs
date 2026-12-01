@@ -1,31 +1,24 @@
 using System.Buffers;
 using System.Diagnostics;
-using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Serialization;
 using Altinn.Authorization.ProblemDetails;
-using Altinn.Authorization.ServiceDefaults.MassTransit;
-using Altinn.Register.Configuration;
 using Altinn.Register.Contracts;
 using Altinn.Register.Conventions;
 using Altinn.Register.Core.Errors;
 using Altinn.Register.Core.Npr;
 using Altinn.Register.Core.Sire;
-using Altinn.Register.PartyImport.A2;
 using Altinn.Register.PartyImport.Sire;
 using Asp.Versioning;
-using CommunityToolkit.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
-using Nerdbank.Streams;
 
 namespace Altinn.Register.Controllers;
 
 /// <summary>
-/// Proxy to SBL bridge for test environments.
+/// Proxy to sire or freg for test environments.
 /// </summary>
 [ApiController]
 [ApiVersion(0.0)]
@@ -36,16 +29,26 @@ namespace Altinn.Register.Controllers;
 public class DebugController
     : ControllerBase
 {
-    private readonly IOptions<GeneralSettings> _generalSettings;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DebugController"/> class.
-    /// </summary>
-    public DebugController(
-        IOptions<GeneralSettings> generalSettings)
-    {
-        _generalSettings = generalSettings;
-    }
+    private static readonly SearchValues<string> UnproxiedHeaders
+        = SearchValues.Create(
+            [
+                "connection",
+                "keep-alive",
+                "proxy-authenticate",
+                "proxy-authorization",
+                "te",
+                "trailer",
+                "transfer-encoding",
+                "upgrade",
+                "host", // re-calculated by HttpClient
+                "content-length", // re-calculated by HttpClient
+                "x-forwarded-for",
+                "x-forwarded-host",
+                "x-forwarded-proto",
+                "platformaccesstoken",
+                "authorization",
+            ],
+            StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Temp test
@@ -78,8 +81,8 @@ public class DebugController
         using var response = await client.GetAsync($"folkeregisteret/offentlig-med-hjemmel/api/v1/personer/{personIdentifier!}?part=navn&part=foedsel&part=bostedsadresse&part=doedsfall&part=status&part=oppholdsadresse&part=familierelasjon&part=postadresse&part=postadresseIUtlandet&part=vergemaalEllerFremtidsfullmakt&part=sivilstand&part=statsborgerskap&part=historikk&part=identifikasjonsnummer&part=deltBosted&part=adressebeskyttelse&part=utenlandskPersonidentifikasjon&part=foreldreansvar&part=innflytting&part=utflytting&part=foedselINorge&part=opphold&part=RettsligHandleevne&part=bibehold&part=brukAvSamiskSpraak", cancellationToken);
 
         Response.StatusCode = (int)response.StatusCode;
-        HttpProxyResult.CopyHeaders(response.Headers, Response);
-        HttpProxyResult.CopyHeaders(response.Content.Headers, Response);
+        CopyHeaders(response.Headers, Response);
+        CopyHeaders(response.Content.Headers, Response);
         await response.Content.CopyToAsync(Response.Body, cancellationToken);
 
         return new EmptyResult();
@@ -154,8 +157,8 @@ public class DebugController
             cancellationToken);
 
         Response.StatusCode = (int)response.StatusCode;
-        HttpProxyResult.CopyHeaders(response.Headers, Response);
-        HttpProxyResult.CopyHeaders(response.Content.Headers, Response);
+        CopyHeaders(response.Headers, Response);
+        CopyHeaders(response.Content.Headers, Response);
         await response.Content.CopyToAsync(Response.Body, cancellationToken);
 
         return new EmptyResult();
@@ -181,8 +184,8 @@ public class DebugController
         using var response = await client.GetAsync($"https://sire-events/v1/hendelser?fraSekvensnummer={sequenceNumber}&antall=10", cancellationToken);
 
         Response.StatusCode = (int)response.StatusCode;
-        HttpProxyResult.CopyHeaders(response.Headers, Response);
-        HttpProxyResult.CopyHeaders(response.Content.Headers, Response);
+        CopyHeaders(response.Headers, Response);
+        CopyHeaders(response.Content.Headers, Response);
         await response.Content.CopyToAsync(Response.Body, cancellationToken);
 
         return new EmptyResult();
@@ -244,30 +247,6 @@ public class DebugController
     }
 
     /// <summary>
-    /// Gets the party changes.
-    /// </summary>
-    /// <param name="changeId">The change id to start from.</param>
-    [HttpGet("parties/partychanges/{changeId:int}")]
-    public IActionResult PartyChanges(int changeId)
-        => ForwardTo($"parties/partychanges/{changeId}");
-
-    /// <summary>
-    /// Gets the roles provided by a party.
-    /// </summary>
-    /// <param name="partyId">The party id.</param>
-    [HttpGet("parties/partyroles/{partyId:int}")]
-    public IActionResult PartyRoles(int partyId)
-        => ForwardTo($"parties/partyroles/{partyId}");
-
-    /// <summary>
-    /// Gets the party.
-    /// </summary>
-    /// <param name="partyId">The party id.</param>
-    [HttpGet("parties/{partyId:int}")]
-    public IActionResult Party(int partyId)
-        => ForwardTo($"parties/{partyId}");
-
-    /// <summary>
     /// Gets trace info.
     /// </summary>
     [HttpGet("trace")]
@@ -304,68 +283,20 @@ public class DebugController
         }
     }
 
-    /// <summary>
-    /// Manually trigger import of a party from A2.
-    /// </summary>
-    /// <param name="command">The import command.</param>
-    /// <param name="sender">The command sender.</param>
-    /// <param name="cancellationToken">A cancellation token.</param>
-    [HttpPost("import/a2")]
-    public async Task<IActionResult> ImportA2Party(
-        [FromBody] ImportA2PartyCommand command,
-        [FromServices] ICommandSender sender,
-        CancellationToken cancellationToken = default)
+    private static void CopyHeaders(HttpHeaders headers, HttpResponse response)
     {
-        await sender.Send(command, cancellationToken);
-
-        return Ok(command);
-    }
-
-    [NonAction]
-    private HttpProxyResult ForwardTo(string path)
-    {
-        HttpRequestMessage? request = null;
-
-        try
+        foreach (var (name, values) in headers)
         {
-            var settings = _generalSettings.Value;
-            var endpointUrlBuilder = new UriBuilder($"{settings.BridgeApiEndpoint}{path}");
-
-            if (Request.QueryString.HasValue)
+            if (UnproxiedHeaders.Contains(name))
             {
-                endpointUrlBuilder.Query = MergeQueryString(endpointUrlBuilder.Query, Request.QueryString);
+                continue;
             }
 
-            var method = HttpMethod.Parse(Request.Method);
-            request = new HttpRequestMessage(method, endpointUrlBuilder.Uri);
-
-            var result = new HttpProxyResult(request);
-            request = null;
-            return result;
+            foreach (var value in values)
+            {
+                response.Headers.Append(name, value);
+            }
         }
-        finally
-        {
-            request?.Dispose();
-        }
-    }
-
-    [NonAction]
-    private static string MergeQueryString(string query, QueryString toAppend)
-    {
-        Debug.Assert(toAppend.HasValue);
-
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            return toAppend.Value;
-        }
-
-        return string.Create(query.Length + toAppend.Value.Length, (query, toAppend), (span, args) =>
-        {
-            var (query, toAppend) = args;
-            query.AsSpan().CopyTo(span);
-            span[query.Length] = '&';
-            toAppend.Value.AsSpan().CopyTo(span.Slice(query.Length + 1));
-        });
     }
 
     /// <summary>
@@ -422,110 +353,5 @@ public class DebugController
         /// Gets the remote IP address of the request.
         /// </summary>
         public IPAddress? RemoteIp => remoteIp;
-    }
-
-    private sealed class HttpProxyResult
-        : IActionResult
-        , IDisposable
-    {
-        private readonly HttpRequestMessage _request;
-
-        public HttpProxyResult(HttpRequestMessage request)
-        {
-            _request = request;
-        }
-
-        public void Dispose()
-        {
-            _request.Dispose();
-        }
-
-        public async Task ExecuteResultAsync(ActionContext context)
-        {
-            using var client = context.HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(DebugController));
-            using var request = _request;
-            using var data = new Sequence<byte>(ArrayPool<byte>.Shared);
-            await CopyBody(context.HttpContext.Request.BodyReader, data, context.HttpContext.RequestAborted);
-            using var content = new StreamContent(data.AsReadOnlySequence.AsStream());
-            request.Content = content;
-
-            using var response = await client.SendAsync(request, context.HttpContext.RequestAborted);
-
-            context.HttpContext.Response.StatusCode = (int)response.StatusCode;
-            CopyHeaders(response.Headers, context.HttpContext.Response);
-            CopyHeaders(response.Content.Headers, context.HttpContext.Response);
-            await response.Content.CopyToAsync(context.HttpContext.Response.Body, context.HttpContext.RequestAborted);
-        }
-
-        public static void CopyHeaders(HttpHeaders headers, HttpResponse response)
-        {
-            foreach (var (name, values) in headers)
-            {
-                if (IsIgnoredHeader(name))
-                {
-                    continue;
-                }
-
-                foreach (var value in values)
-                {
-                    response.Headers.Append(name, value);
-                }
-            }
-        }
-
-        private static async Task CopyBody(PipeReader reader, Sequence<byte> writer, CancellationToken cancellationToken)
-        {
-            while (true)
-            {
-                ReadResult result = await reader.ReadAsync(cancellationToken);
-                ReadOnlySequence<byte> buffer = result.Buffer;
-
-                try
-                {
-                    if (result.IsCanceled)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        ThrowHelper.ThrowOperationCanceledException(CancellationToken.None);
-                    }
-
-                    writer.Write(buffer);
-
-                    if (result.IsCompleted)
-                    {
-                        break;
-                    }
-                }
-                finally
-                {
-                    // Advance even if WriteAsync throws so the PipeReader is not left in the
-                    // currently reading state
-                    reader.AdvanceTo(buffer.End);
-                }
-            }
-        }
-
-        private static readonly SearchValues<string> UnproxiedHeaders
-            = SearchValues.Create(
-                [
-                    "connection",
-                    "keep-alive",
-                    "proxy-authenticate",
-                    "proxy-authorization",
-                    "te",
-                    "trailer",
-                    "transfer-encoding",
-                    "upgrade",
-                    "host", // re-calculated by HttpClient
-                    "content-length", // re-calculated by HttpClient
-                    "x-forwarded-for",
-                    "x-forwarded-host",
-                    "x-forwarded-proto",
-                    "platformaccesstoken",
-                    "authorization",
-                ],
-                StringComparison.OrdinalIgnoreCase);
-
-        private static bool IsIgnoredHeader(string name)
-            => UnproxiedHeaders.Contains(name);
     }
 }

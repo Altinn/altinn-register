@@ -6,11 +6,6 @@ namespace Altinn.Register.Configuration;
 public class GeneralSettings
 {
     /// <summary>
-    /// Gets or sets the bridge api endpoint
-    /// </summary>
-    public string BridgeApiEndpoint { get; set; } = string.Empty;
-
-    /// <summary>
     /// Open Id Connect Well known endpoint
     /// </summary>
     public string OpenIdWellKnownEndpoint { get; set; } = string.Empty;

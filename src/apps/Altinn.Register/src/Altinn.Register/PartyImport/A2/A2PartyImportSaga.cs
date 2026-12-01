@@ -8,18 +8,18 @@ using Altinn.Register.Core.Errors;
 using Altinn.Register.Core.ImportJobs;
 using Altinn.Register.Core.Parties;
 using Altinn.Register.Core.Parties.Records;
-using Altinn.Register.Core.PartyImport.A2;
 using CommunityToolkit.Diagnostics;
 
 namespace Altinn.Register.PartyImport.A2;
 
 /// <summary>
-/// Saga for importing parties from A2.
+/// Saga for importing parties.
 /// </summary>
+/// <remarks>
+/// The name is kept from when parties were imported from Altinn 2, because it is persisted with saga state.
+/// </remarks>
 public sealed partial class A2PartyImportSaga
     : ISaga<A2PartyImportSaga, A2PartyImportSaga.A2PartyImportSagaData>
-    , ISagaStartedBy<A2PartyImportSaga, ImportA2PartyCommand, A2PartyImportSaga.A2PartyImportSagaData>
-    , ISagaStartedBy<A2PartyImportSaga, ImportA2UserProfileCommand, A2PartyImportSaga.A2PartyImportSagaData>
     , ISagaStartedBy<A2PartyImportSaga, ImportNprPartyCommand, A2PartyImportSaga.A2PartyImportSagaData>
     , ISagaStartedBy<A2PartyImportSaga, ImportSirePartyCommand, A2PartyImportSaga.A2PartyImportSagaData>
     , ISagaHandles<A2PartyImportSaga, EnrichA2PartyImportSagaCommand, A2PartyImportSaga.A2PartyImportSagaData>
@@ -30,14 +30,12 @@ public sealed partial class A2PartyImportSaga
     public static string Name => nameof(A2PartyImportSaga);
 
     private readonly SagaContext<A2PartyImportSagaData> _context;
-    private readonly IA2PartyImportService _importService;
     private readonly TimeProvider _timeProvider;
     private readonly IPartyPersistence _parties;
     private readonly IPartyExternalRolePersistence _roles;
     private readonly IImportJobTracker _tracker;
     private readonly IConfiguration _configuration;
     private readonly IServiceProvider _services;
-    private readonly ILogger<A2PartyImportSaga> _logger;
 
     private A2PartyImportSagaData State => _context.State.Data!;
 
@@ -53,24 +51,20 @@ public sealed partial class A2PartyImportSaga
     /// </summary>
     public A2PartyImportSaga(
         SagaContext<A2PartyImportSagaData> context,
-        IA2PartyImportService importService,
         TimeProvider timeProvider,
         IPartyPersistence parties,
         IPartyExternalRolePersistence roles,
         IImportJobTracker tracker,
         IConfiguration configuration,
-        IServiceProvider services,
-        ILogger<A2PartyImportSaga> logger)
+        IServiceProvider services)
     {
         _context = context;
-        _importService = importService;
         _timeProvider = timeProvider;
         _parties = parties;
         _roles = roles;
         _tracker = tracker;
         _configuration = configuration;
         _services = services;
-        _logger = logger;
     }
 
     private async Task Enrich(CancellationToken cancellationToken)
@@ -106,30 +100,6 @@ public sealed partial class A2PartyImportSaga
                 PartyIdentifier = State.PartyIdentifier,
             },
             cancellationToken);
-    }
-
-    private async Task<FlowControl> FetchPartyFromA2(CancellationToken cancellationToken)
-    {
-        if (!State.PartyIdentifier.TryGetValue(out Guid partyUuid))
-        {
-            ThrowHelper.ThrowInvalidOperationException("FetchPartyFromA2 can only be called when PartyIdentifier is a PartyUuid");
-        }
-
-        using var activity = RegisterTelemetry.StartActivity("fetch party altinn 2", ActivityKind.Internal, tags: [new("party.uuid", partyUuid)]);
-
-        var partyResult = await _importService.GetParty(partyUuid, cancellationToken);
-        if (partyResult is { Problem.ErrorCode: var errorCode }
-            && errorCode == Problems.PartyGone.ErrorCode)
-        {
-            // Party is gone, so we can skip it. These should be rare, so don't bother with tracking.
-            Log.PartyGone(_logger, partyUuid);
-            MarkComplete();
-            return FlowControl.Break;
-        }
-
-        partyResult.EnsureSuccess();
-        State.Party = partyResult.Value;
-        return FlowControl.Continue;
     }
 
     /// <summary>
@@ -289,33 +259,5 @@ public sealed partial class A2PartyImportSaga
                 public required string Identifier { get; init; }
             }
         }
-    }
-
-    /// <summary>
-    /// Enum representing the initiator of the import saga. This can be used to differentiate between different sources of imports.
-    /// </summary>
-    [StringEnumConverter]
-    public enum ImportSagaInitiator
-    {
-        /// <summary>
-        /// Saga initiated by item appearing on Altinn 2's feed.
-        /// </summary>
-        [JsonStringEnumMemberName("a2")]
-        A2 = 1,
-    }
-
-    private enum FlowControl
-    {
-        Continue,
-        Break,
-    }
-
-    private static partial class Log
-    {
-        [LoggerMessage(0, LogLevel.Information, "Party with UUID {PartyUuid} is gone.")]
-        public static partial void PartyGone(ILogger logger, Guid partyUuid);
-
-        [LoggerMessage(1, LogLevel.Information, "User with ID {UserId} is gone.")]
-        public static partial void ProfileGone(ILogger logger, ulong userId);
     }
 }

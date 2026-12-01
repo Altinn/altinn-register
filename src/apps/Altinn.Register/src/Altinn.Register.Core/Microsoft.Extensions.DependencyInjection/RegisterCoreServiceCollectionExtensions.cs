@@ -28,7 +28,6 @@ public static class RegisterCoreServiceCollectionExtensions
         /// <returns><paramref name="services"/>.</returns>
         public IServiceCollection AddRegisterCoreServices()
         {
-            services.AddApiSourceSwitchProvider();
             services.AddMediator();
             services.AddRegisterOperations();
             services.AddRegisterRateLimiting();
@@ -90,33 +89,20 @@ public static class RegisterCoreServiceCollectionExtensions
             }
         }
 
-        private void AddApiSourceSwitchProvider()
-        {
-            services.TryAddSingleton<ApiSourceSwitchProvider>();
-        }
-
         private void AddRegisterOperations()
         {
-            services.TryAddScoped<GetOrganizationFromA2RequestHandler>();
             services.TryAddScoped<GetOrganizationFromDBRequestHandler>();
-            services.TryAddScoped<GetV1PartyByIdFromA2RequestHandler>();
             services.TryAddScoped<GetV1PartyByIdFromDBRequestHandler>();
-            services.TryAddScoped<GetV1PartyByUuidFromA2RequestHandler>();
             services.TryAddScoped<GetV1PartyByUuidFromDBRequestHandler>();
-            services.TryAddScoped<GetV1PartyListByIdFromA2RequestHandler>();
             services.TryAddScoped<GetV1PartyListByIdFromDBRequestHandler>();
-            services.TryAddScoped<GetV1PartyListByUuidFromA2RequestHandler>();
             services.TryAddScoped<GetV1PartyListByUuidFromDBRequestHandler>();
-            services.TryAddScoped<GetV1PartyIdentifiersFromA2RequestHandler>();
             services.TryAddScoped<GetV1PartyIdentifiersFromDBRequestHandler>();
-            services.TryAddScoped<GetV1PersonFromA2RequestHandler>();
             services.TryAddScoped<GetV1PersonFromDBRequestHandler>();
-            services.TryAddScoped<LookupV1PartyFromA2RequestHandler>();
             services.TryAddScoped<LookupV1PartyFromDBRequestHandler>();
-            services.TryAddScoped<LookupV1PartyNamesFromA2RequestHandler>();
             services.TryAddScoped<LookupV1PartyNamesFromDBRequestHandler>();
-            services.TryAddScoped<GetOrCreateSelfIdentifiedUserFromBridgeHandler>();
             services.TryAddScoped<GetOrCreateSelfIdentifiedUserFromDBHandler>();
+
+            services.AddRateLimitPolicy(GetV1PersonFromDBRequestHandler.FailedAttemptsRateLimitPolicyName);
         }
 
         private void AddRateLimiter()
