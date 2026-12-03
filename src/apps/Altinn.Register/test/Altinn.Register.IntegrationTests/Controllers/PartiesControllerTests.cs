@@ -352,6 +352,50 @@ public class PartiesControllerTests
     }
 
     [Fact]
+    public async Task GetPartyListById_WithSelfIdentifiedUser_ReturnsSameAsSingleEndpoint()
+    {
+        const string email = "partylist-email-user@example.com";
+        var (person, siUser) = await Setup(async (uow, ct) =>
+        {
+            var person = await uow.CreatePerson(cancellationToken: ct);
+            var siUser = await uow.CreateSelfIdentifiedUser(
+                type: SelfIdentifiedUserType.IdPortenEmail,
+                email: email,
+                cancellationToken: ct);
+            return (person, siUser);
+        });
+
+        var response = await HttpClient.PostAsJsonAsync(
+            "register/api/v1/parties/partylist",
+            new[] { (int)person.PartyId.Value, (int)siUser.PartyId.Value },
+            CancellationToken);
+
+        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
+        var actual = await response.ShouldHaveJsonContent<List<Contracts.V1.Party>>();
+
+        actual.Count.ShouldBe(2);
+        var siActual = actual.Find(party => party.PartyId == (int)siUser.PartyId.Value);
+        siActual.ShouldNotBeNull();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/{siUser.PartyId.Value}")
+            .WithOrganizationToken(OrganizationIdentifier.Parse("991825827"), orgCode: "ttd")
+            .WithPlatformToken();
+
+        var singleResponse = await HttpClient.SendAsync(request, CancellationToken);
+        await singleResponse.ShouldHaveStatusCode(HttpStatusCode.OK);
+        var single = await singleResponse.ShouldHaveJsonContent<Contracts.V1.Party>();
+
+        siActual.ShouldSatisfyAllConditions([
+            (Contracts.V1.Party p) => p.PartyUuid.ShouldBe(siUser.PartyUuid.Value),
+            (Contracts.V1.Party p) => p.PartyTypeName.ShouldBe(Contracts.V1.PartyType.SelfIdentified),
+            (Contracts.V1.Party p) => p.Name.ShouldBe($"epost:{email}"),
+            (Contracts.V1.Party p) => p.Name.ShouldBe(single.Name),
+            (Contracts.V1.Party p) => p.Person.ShouldBeNull(),
+            (Contracts.V1.Party p) => p.Organization.ShouldBeNull(),
+        ]);
+    }
+
+    [Fact]
     public async Task GetPartyListById_FetchSubUnits_ReturnsPartyListWithSubUnits()
     {
         var (parent1, parent1Children, parent2, parent2Children) = await Setup(async (uow, ct) =>
@@ -438,6 +482,50 @@ public class PartiesControllerTests
             .ShouldBe(
                 [person1.PartyUuid.Value, person2.PartyUuid.Value],
                 ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task GetPartyListByUuid_WithSelfIdentifiedUser_ReturnsSameAsSingleEndpoint()
+    {
+        const string email = "partylistbyuuid-email-user@example.com";
+        var (person, siUser) = await Setup(async (uow, ct) =>
+        {
+            var person = await uow.CreatePerson(cancellationToken: ct);
+            var siUser = await uow.CreateSelfIdentifiedUser(
+                type: SelfIdentifiedUserType.IdPortenEmail,
+                email: email,
+                cancellationToken: ct);
+            return (person, siUser);
+        });
+
+        var response = await HttpClient.PostAsJsonAsync(
+            "register/api/v1/parties/partylistbyuuid",
+            new[] { person.PartyUuid.Value, siUser.PartyUuid.Value },
+            CancellationToken);
+
+        await response.ShouldHaveStatusCode(HttpStatusCode.OK);
+        var actual = await response.ShouldHaveJsonContent<List<Contracts.V1.Party>>();
+
+        actual.Count.ShouldBe(2);
+        var siActual = actual.Find(party => party.PartyUuid == siUser.PartyUuid.Value);
+        siActual.ShouldNotBeNull();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"register/api/v1/parties/byuuid/{siUser.PartyUuid.Value}")
+            .WithOrganizationToken(OrganizationIdentifier.Parse("991825827"), orgCode: "ttd")
+            .WithPlatformToken();
+
+        var singleResponse = await HttpClient.SendAsync(request, CancellationToken);
+        await singleResponse.ShouldHaveStatusCode(HttpStatusCode.OK);
+        var single = await singleResponse.ShouldHaveJsonContent<Contracts.V1.Party>();
+
+        siActual.ShouldSatisfyAllConditions([
+            (Contracts.V1.Party p) => p.PartyId.ShouldBe((int)siUser.PartyId.Value),
+            (Contracts.V1.Party p) => p.PartyTypeName.ShouldBe(Contracts.V1.PartyType.SelfIdentified),
+            (Contracts.V1.Party p) => p.Name.ShouldBe($"epost:{email}"),
+            (Contracts.V1.Party p) => p.Name.ShouldBe(single.Name),
+            (Contracts.V1.Party p) => p.Person.ShouldBeNull(),
+            (Contracts.V1.Party p) => p.Organization.ShouldBeNull(),
+        ]);
     }
 
     [Fact]

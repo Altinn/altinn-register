@@ -45,7 +45,7 @@ internal sealed class GetV1PartyListByUuidFromDBRequestHandler(IUnitOfWorkManage
             yield break;
         }
 
-        var include = PartyFieldIncludes.Party | PartyFieldIncludes.Person | PartyFieldIncludes.Organization | PartyFieldIncludes.User;
+        var include = PartyFieldIncludes.Party | PartyFieldIncludes.Person | PartyFieldIncludes.Organization | PartyFieldIncludes.User | PartyFieldIncludes.SelfIdentifiedUser;
         var transforms = PartyListTransforms.None;
         if (request.FetchSubUnits)
         {
