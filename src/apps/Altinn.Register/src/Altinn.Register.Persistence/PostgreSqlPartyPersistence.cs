@@ -21,7 +21,7 @@ using NpgsqlTypes;
 namespace Altinn.Register.Persistence;
 
 /// <summary>
-/// Implementation of <see cref="IV1PartyService"/> backed by a PostgreSQL database.
+/// Implementation of <see cref="IPartyPersistence"/> backed by a PostgreSQL database.
 /// </summary>
 internal partial class PostgreSqlPartyPersistence
     : IPartyPersistence

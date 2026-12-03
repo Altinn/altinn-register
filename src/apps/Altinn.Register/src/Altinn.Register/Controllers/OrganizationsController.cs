@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Altinn.Register.Controllers;
 
 /// <summary>
-/// The organizations controller provides access to organization information in the SBL Register component.
+/// The organizations controller provides access to organization information.
 /// </summary>
 [ApiController]
 [ApiVersion(1.0)]

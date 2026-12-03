@@ -118,9 +118,6 @@ public sealed class WebApplicationFixture
 
                 /* Party import */
                 new("Altinn:register:PartyImport:Npr:Guardianships:Enable", "true"),
-
-                // feature flags
-                new("Altinn:register:Party:CreatePartyId", "true"),
             ]);
 
             // Apply test-provided configuration last, so tests can override the defaults above.
@@ -204,10 +201,6 @@ public sealed class WebApplicationFixture
                     });
                 });
                 services.AddFakeHttpHandlers();
-                services.AddOptions<GeneralSettings>()
-                    .PostConfigure(s => s.BridgeApiEndpoint = FakeHttpEndpoint.HttpsUri.ToString());
-                services.AddOptions<A2PartyImportSettings>()
-                    .PostConfigure(s => s.BridgeApiEndpoint = FakeHttpEndpoint.HttpsUri);
                 services.AddHttpClient<TempWorkarounds.AccessManagementClient>()
                     .ConfigureBaseAddress(FakeHttpEndpoint.HttpsUri);
                 services.AddHttpClient<SystemUserImportService>().ConfigureBaseAddress(FakeHttpEndpoint.HttpsUri);

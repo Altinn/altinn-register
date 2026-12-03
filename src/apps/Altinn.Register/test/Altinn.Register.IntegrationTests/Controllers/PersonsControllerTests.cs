@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Altinn.Authorization.TestUtils.Http;
-using Altinn.Register.Clients.Interfaces;
 using Altinn.Register.Contracts;
 using Altinn.Register.Core.Operations;
 using Altinn.Register.Core.Parties;
@@ -17,9 +16,8 @@ namespace Altinn.Register.IntegrationTests.Controllers;
 public class PersonsControllerTests
     : IntegrationTestBase
 {
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPerson_CorrectInput_OutcomeSuccessful(TestApiSource source)
+    [Fact]
+    public async Task GetPerson_CorrectInput_OutcomeSuccessful()
     {
         const string FIRST_NAME = "fîrstnâme";
         const string LAST_NAME = "làstnâme";
@@ -32,28 +30,19 @@ public class PersonsControllerTests
             return (user, person);
         });
 
-        SetSource(source);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/register/api/v1/persons/")
             .WithPersonToken(user)
             .WithPlatformToken("unittest")
             .WithHeader(PersonLookupIdentifiers.NationalIdentityNumberHeaderName, person.PersonIdentifier.Value!.ToString())
             .WithHeader(PersonLookupIdentifiers.LastNameHeaderName, Convert.ToBase64String(Encoding.UTF8.GetBytes("lastname")));
 
-        if (source is TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IPersonClient>()
-                .Expect(HttpMethod.Post, "/persons")
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Person(person)));
-        }
-
         var response = await HttpClient.SendAsync(request, CancellationToken);
 
         await response.ShouldHaveStatusCode(HttpStatusCode.OK);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPerson_MissingParameters_ReturnsBadRequest(TestApiSource source)
+    [Fact]
+    public async Task GetPerson_MissingParameters_ReturnsBadRequest()
     {
         var (user, person) = await Setup(async (uow, ct) =>
         {
@@ -63,7 +52,6 @@ public class PersonsControllerTests
             return (user, person);
         });
 
-        SetSource(source);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/register/api/v1/persons/")
             .WithPersonToken(user)
             .WithPlatformToken("unittest")
@@ -76,9 +64,8 @@ public class PersonsControllerTests
         content.ShouldContain(PersonLookupIdentifiers.LastNameHeaderName);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPerson_InvalidInput_ReturnsNotFound(TestApiSource source)
+    [Fact]
+    public async Task GetPerson_InvalidInput_ReturnsNotFound()
     {
         const string FIRST_NAME = "fîrstnâme";
         const string LAST_NAME = "låstnâme";
@@ -91,28 +78,19 @@ public class PersonsControllerTests
             return (user, person);
         });
 
-        SetSource(source);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/register/api/v1/persons/")
             .WithPersonToken(user)
             .WithPlatformToken("unittest")
             .WithHeader(PersonLookupIdentifiers.NationalIdentityNumberHeaderName, person.PersonIdentifier.Value!.ToString())
             .WithHeader(PersonLookupIdentifiers.LastNameHeaderName, Convert.ToBase64String(Encoding.UTF8.GetBytes("lastname")));
 
-        if (source is TestApiSource.A2)
-        {
-            FakeHttpHandlers.For<IPersonClient>()
-                .Expect(HttpMethod.Post, "/persons")
-                .Respond(() => JsonContent.Create(V1PartyMapper.ToV1Person(person)));
-        }
-
         var response = await HttpClient.SendAsync(request, CancellationToken);
 
         await response.ShouldHaveStatusCode(HttpStatusCode.NotFound);
     }
 
-    [Theory]
-    [CombinatorialData]
-    public async Task GetPerson_TooManyAttempts_OutcomeTooManyRequests(TestApiSource source)
+    [Fact]
+    public async Task GetPerson_TooManyAttempts_OutcomeTooManyRequests()
     {
         var (user, person) = await Setup(async (uow, ct) =>
         {
@@ -122,7 +100,6 @@ public class PersonsControllerTests
             return (user, person);
         });
 
-        SetSource(source);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/register/api/v1/persons/")
             .WithPersonToken(user)
             .WithPlatformToken()
@@ -131,7 +108,7 @@ public class PersonsControllerTests
 
         var userId = user.PartyUuid.Value.ToString("D");
         var rateLimiter = GetRequiredService<IRateLimiter>();
-        await rateLimiter.Record(PersonLookupService.FailedAttemptsRateLimitPolicyName, userId, cost: 40, cancellationToken: CancellationToken);
+        await rateLimiter.Record(GetV1PersonFromDBRequestHandler.FailedAttemptsRateLimitPolicyName, userId, cost: 40, cancellationToken: CancellationToken);
 
         var response = await HttpClient.SendAsync(request, CancellationToken);
 
@@ -171,19 +148,5 @@ public class PersonsControllerTests
         var response = await HttpClient.SendAsync(request, CancellationToken);
 
         await response.ShouldHaveStatusCode(HttpStatusCode.Forbidden);
-    }
-
-    private void SetSource(TestApiSource source)
-    {
-        var sourceString = source switch
-        {
-            TestApiSource.A2 => "a2",
-            TestApiSource.DB => "db",
-            _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
-        };
-
-        Configuration.AddInMemoryCollection([
-            new("Altinn:register:ApiSource:Default", sourceString),
-        ]);
     }
 }

@@ -3,12 +3,10 @@ using MassTransit;
 namespace Altinn.Register.PartyImport.A2;
 
 /// <summary>
-/// Consumer for importing parties from A2.
+/// Consumer for the party import saga.
 /// </summary>
 public sealed partial class A2PartyImportConsumer
-    : IConsumer<ImportA2PartyCommand>
-    , IConsumer<ImportA2UserProfileCommand>
-    , IConsumer<ImportNprPartyCommand>
+    : IConsumer<ImportNprPartyCommand>
     , IConsumer<ImportSirePartyCommand>
     , IConsumer<CompleteA2PartyImportSagaCommand>
     , IConsumer<EnrichA2PartyImportSagaCommand>
@@ -23,14 +21,6 @@ public sealed partial class A2PartyImportConsumer
     {
         _manager = manager;
     }
-
-    /// <inheritdoc />
-    public Task Consume(ConsumeContext<ImportA2PartyCommand> context)
-        => _manager.StartSaga<A2PartyImportSaga, ImportA2PartyCommand, A2PartyImportSaga.A2PartyImportSagaData>(context);
-
-    /// <inheritdoc />
-    public Task Consume(ConsumeContext<ImportA2UserProfileCommand> context)
-        => _manager.StartSaga<A2PartyImportSaga, ImportA2UserProfileCommand, A2PartyImportSaga.A2PartyImportSagaData>(context);
 
     /// <inheritdoc />
     public Task Consume(ConsumeContext<ImportNprPartyCommand> context)

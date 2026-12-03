@@ -1,6 +1,5 @@
 using Altinn.Authorization.ProblemDetails;
 using Altinn.Register.Contracts;
-using Altinn.Register.Core.A2;
 using Altinn.Register.Core.Errors;
 using Altinn.Register.Core.Mediator;
 using Altinn.Register.Core.Parties;
@@ -26,17 +25,6 @@ public readonly record struct GetV1PersonRequest(
     : IRequest<Contracts.V1.Person>;
 
 /// <summary>
-/// Get v1 person from A2.
-/// </summary>
-internal sealed class GetV1PersonFromA2RequestHandler(IPersonLookup personLookup)
-    : IRequestHandler<GetV1PersonRequest, Contracts.V1.Person>
-{
-    /// <inheritdoc/>
-    public ValueTask<Result<Contracts.V1.Person>> Handle(GetV1PersonRequest request, CancellationToken cancellationToken)
-        => personLookup.GetPerson(request.NationalIdentityNumber.ToString(), request.LastName, request.ActiveUser, cancellationToken);
-}
-
-/// <summary>
 /// Get v1 person from the local data source.
 /// </summary>
 internal sealed partial class GetV1PersonFromDBRequestHandler(
@@ -45,7 +33,10 @@ internal sealed partial class GetV1PersonFromDBRequestHandler(
     ILogger<GetV1PersonFromDBRequestHandler> logger)
     : IRequestHandler<GetV1PersonRequest, Contracts.V1.Person>
 {
-    private const string FailedAttemptsRateLimitPolicyName = "person-lookup-failed-attempts";
+    /// <summary>
+    /// The name of the rate-limit policy for failed person lookup attempts.
+    /// </summary>
+    internal const string FailedAttemptsRateLimitPolicyName = "person-lookup-failed-attempts";
 
     /// <inheritdoc/>
     public async ValueTask<Result<Contracts.V1.Person>> Handle(GetV1PersonRequest request, CancellationToken cancellationToken)

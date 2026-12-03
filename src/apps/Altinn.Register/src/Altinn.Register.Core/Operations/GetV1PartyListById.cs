@@ -19,18 +19,6 @@ public readonly record struct GetV1PartyListByIdRequest(
     : IRequest<IAsyncEnumerable<V1Models.Party>>;
 
 /// <summary>
-/// Get party information from A2.
-/// </summary>
-internal sealed class GetV1PartyListByIdFromA2RequestHandler(IV1PartyService partyService)
-    : IRequestHandler<GetV1PartyListByIdRequest, IAsyncEnumerable<V1Models.Party>>
-{
-    /// <inheritdoc/>
-    public ValueTask<Result<IAsyncEnumerable<V1Models.Party>>> Handle(GetV1PartyListByIdRequest request, CancellationToken cancellationToken)
-        => ValueTask.FromResult(new Result<IAsyncEnumerable<V1Models.Party>>(
-            partyService.GetPartiesById(request.PartyIds.Select(static id => checked((int)id)), request.FetchSubUnits, cancellationToken)));
-}
-
-/// <summary>
 /// Get party information from the local A3 database.
 /// </summary>
 internal sealed class GetV1PartyListByIdFromDBRequestHandler(IUnitOfWorkManager manager)
@@ -52,7 +40,7 @@ internal sealed class GetV1PartyListByIdFromDBRequestHandler(IUnitOfWorkManager 
             yield break;
         }
 
-        var include = PartyFieldIncludes.Party | PartyFieldIncludes.Person | PartyFieldIncludes.Organization | PartyFieldIncludes.User;
+        var include = PartyFieldIncludes.Party | PartyFieldIncludes.Person | PartyFieldIncludes.Organization | PartyFieldIncludes.User | PartyFieldIncludes.SelfIdentifiedUser;
         var transforms = PartyListTransforms.None;
         if (request.FetchSubUnits)
         {
