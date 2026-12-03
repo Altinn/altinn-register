@@ -62,7 +62,6 @@ public partial class PartyController
     private readonly IUnitOfWorkManager _uowManager;
     private readonly TimeProvider _timeProvider;
     private readonly Settings _settings;
-    private readonly IConfiguration _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PartyController"/> class.
@@ -70,12 +69,10 @@ public partial class PartyController
     public PartyController(
         IUnitOfWorkManager uowManager,
         IOptions<Settings> settings,
-        TimeProvider timeProvider,
-        IConfiguration configuration)
+        TimeProvider timeProvider)
     {
         _uowManager = uowManager;
         _settings = settings.Value;
-        _configuration = configuration;
         _timeProvider = timeProvider;
     }
 
@@ -581,12 +578,6 @@ public partial class PartyController
         [FromBody] SetUsernameRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!PersistenceFeatureFlag.CanCreatePartyId(_configuration))
-        {
-            return Problems.FeatureDisabled.ToActionResult(
-                detail: "Setting of usernames is still managed by A2");
-        }
-
         PersonIdentifier? personId = null;
         ValidationProblemBuilder errors = default;
 

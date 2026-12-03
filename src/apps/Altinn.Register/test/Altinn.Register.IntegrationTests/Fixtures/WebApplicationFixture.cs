@@ -118,9 +118,6 @@ public sealed class WebApplicationFixture
 
                 /* Party import */
                 new("Altinn:register:PartyImport:Npr:Guardianships:Enable", "true"),
-
-                // feature flags
-                new("Altinn:register:Party:CreatePartyId", "true"),
             ]);
 
             // Apply test-provided configuration last, so tests can override the defaults above.
