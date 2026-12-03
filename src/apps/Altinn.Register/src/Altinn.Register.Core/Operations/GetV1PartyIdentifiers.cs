@@ -5,7 +5,6 @@ using Altinn.Register.Contracts;
 using Altinn.Register.Core.Mediator;
 using Altinn.Register.Core.Parties;
 using Altinn.Register.Core.UnitOfWork;
-using Altinn.Register.Core.Utils;
 
 namespace Altinn.Register.Core.Operations;
 

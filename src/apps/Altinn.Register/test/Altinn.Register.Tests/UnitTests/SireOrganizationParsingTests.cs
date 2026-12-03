@@ -18,8 +18,7 @@ namespace Altinn.Register.Tests.UnitTests;
 /// Golden-file tests for <see cref="OrganizationDocumentValidator"/> over real SIRE responses.
 /// </summary>
 /// <remarks>
-/// To add a new fixture, capture a raw SIRE response via the debug controller
-/// (<c>GET /register/api/v0/debug/sire/raw/{orgNo}</c>) and save it as
+/// To add a new fixture, capture a raw SIRE response and save it as
 /// <c>Testdata/Sire/Organizations/valid/{orgNo}/sire.json</c>. On first test run the validator's
 /// serialized output will be written to <c>result.received.json</c>; inspect it, and if correct,
 /// rename it to <c>result.validated.json</c> to accept it as the snapshot. Subsequent runs compare

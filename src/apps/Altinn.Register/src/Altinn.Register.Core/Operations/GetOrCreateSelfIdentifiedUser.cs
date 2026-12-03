@@ -1,13 +1,9 @@
-using Altinn.Authorization.ModelUtils;
 using Altinn.Authorization.ProblemDetails;
 using Altinn.Register.Contracts;
-using Altinn.Register.Core.Errors;
 using Altinn.Register.Core.Mediator;
 using Altinn.Register.Core.Parties;
 using Altinn.Register.Core.Parties.Records;
 using Altinn.Register.Core.UnitOfWork;
-using Altinn.Register.Core.Utils;
-using Altinn.Urn;
 using CommunityToolkit.Diagnostics;
 
 namespace Altinn.Register.Core.Operations;
