@@ -1,12 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
 using Altinn.Authorization.ProblemDetails;
 using Altinn.Authorization.TestUtils.Http;
 using Altinn.Register.Core.Errors;
-using Altinn.Register.Core.Operations;
 using Altinn.Register.TestUtils.TestData;
-using Microsoft.Extensions.Configuration;
 
 namespace Altinn.Register.IntegrationTests.Controllers;
 

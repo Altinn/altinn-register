@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using Altinn.Authorization.TestUtils.Http;
 using Altinn.Register.Contracts;
@@ -7,9 +6,7 @@ using Altinn.Register.Core.Operations;
 using Altinn.Register.Core.Parties;
 using Altinn.Register.Core.RateLimiting;
 using Altinn.Register.Models;
-using Altinn.Register.Services;
 using Altinn.Register.TestUtils.TestData;
-using Microsoft.Extensions.Configuration;
 
 namespace Altinn.Register.IntegrationTests.Controllers;
 

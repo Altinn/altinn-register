@@ -7,7 +7,6 @@ using Altinn.Authorization.ServiceDefaults.MassTransit.Testing;
 using Altinn.Authorization.TestUtils.Http;
 using Altinn.Common.AccessToken.Services;
 using Altinn.Common.AccessTokenClient.Services;
-using Altinn.Register.Configuration;
 using Altinn.Register.Controllers.V2;
 using Altinn.Register.Core.Ccr;
 using Altinn.Register.Core.Cryptography;

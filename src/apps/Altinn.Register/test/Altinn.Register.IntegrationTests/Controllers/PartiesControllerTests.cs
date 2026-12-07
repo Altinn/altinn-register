@@ -7,7 +7,6 @@ using Altinn.Register.Core.Errors;
 using Altinn.Register.Core.Operations;
 using Altinn.Register.Core.Parties;
 using Altinn.Register.TestUtils.TestData;
-using Microsoft.Extensions.Configuration;
 
 namespace Altinn.Register.IntegrationTests.Controllers;
 

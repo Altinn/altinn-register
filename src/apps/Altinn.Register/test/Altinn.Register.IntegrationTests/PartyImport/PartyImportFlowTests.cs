@@ -1,21 +1,13 @@
-using System.Net;
 using Altinn.Authorization.ModelUtils;
 using Altinn.Authorization.ServiceDefaults.MassTransit;
-using Altinn.Authorization.TestUtils.Http;
 using Altinn.Register.Contracts;
-using Altinn.Register.Contracts.ExternalRoles;
 using Altinn.Register.Contracts.Parties;
 using Altinn.Register.Core.ImportJobs;
-using Altinn.Register.Core.Npr;
 using Altinn.Register.Core.Parties;
 using Altinn.Register.Core.Parties.Records;
 using Altinn.Register.Core.UnitOfWork;
 using Altinn.Register.PartyImport;
-using Altinn.Register.PartyImport.A2;
 using Altinn.Register.TestUtils.MassTransit;
-using Altinn.Register.TestUtils.TestData;
-using Altinn.Urn;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Altinn.Register.IntegrationTests.PartyImport;
 
