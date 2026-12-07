@@ -24,22 +24,17 @@ public static class PersistenceFeatureFlagExtensions
     extension(PersistenceFeatureFlag)
     {
         /// <summary>
-        /// Checks if the configuration allows creating party IDs.
-        /// </summary>
-        /// <param name="configuration">The configuration.</param>
-        /// <returns><see langword="true"/> if creating party IDs is allowed; otherwise, <see langword="false"/>.</returns>
-        public static bool CanCreatePartyId(IConfiguration configuration)
-            => configuration.GetValue("Altinn:register:Party:CreatePartyId", defaultValue: false);
-
-        /// <summary>
         /// Creates an array of enabled <see cref="PersistenceFeatureFlag"/>s based on the provided configuration.
         /// </summary>
+        /// <remarks>
+        /// <see cref="PersistenceFeatureFlag.CreatePartyId"/> is always enabled, because register is the master for parties.
+        /// </remarks>
         /// <param name="configuration">The configuration.</param>
         /// <returns>An array of enabled <see cref="PersistenceFeatureFlag"/>s.</returns>
         public static PersistenceFeatureFlag[] FromConfiguration(IConfiguration configuration)
         {
             return CreateFlags([
-                KeyValuePair.Create(PersistenceFeatureFlag.CreatePartyId, CanCreatePartyId(configuration)),
+                KeyValuePair.Create(PersistenceFeatureFlag.CreatePartyId, true),
             ]);
 
             static PersistenceFeatureFlag[] CreateFlags(params ReadOnlySpan<KeyValuePair<PersistenceFeatureFlag, bool>> flags)

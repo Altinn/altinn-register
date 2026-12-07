@@ -17,27 +17,6 @@ public readonly record struct GetV1PartyByUuidRequest(Guid PartyUuid)
     : IRequest<V1Models.Party>;
 
 /// <summary>
-/// Get party information from A2.
-/// </summary>
-internal sealed class GetV1PartyByUuidFromA2RequestHandler(IV1PartyService partyService)
-    : IRequestHandler<GetV1PartyByUuidRequest, V1Models.Party>
-{
-    /// <inheritdoc/>
-    public async ValueTask<Result<V1Models.Party>> Handle(GetV1PartyByUuidRequest request, CancellationToken cancellationToken)
-    {
-        var party = await partyService.GetPartyById(request.PartyUuid, cancellationToken);
-        if (party is null)
-        {
-            return Problems.PartyNotFound.Create([
-                new("partyUuid", request.PartyUuid.ToString()),
-            ]);
-        }
-
-        return party;
-    }
-}
-
-/// <summary>
 /// Get party information from the local A3 database.
 /// </summary>
 internal sealed class GetV1PartyByUuidFromDBRequestHandler(IUnitOfWorkManager manager)

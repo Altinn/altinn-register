@@ -21,7 +21,7 @@ using V1Models = Altinn.Register.Contracts.V1;
 namespace Altinn.Register.Controllers;
 
 /// <summary>
-/// The parties controller provides access to party information in the SBL Register component.
+/// The parties controller provides access to party information.
 /// </summary>
 [ApiController]
 [ApiVersion(1.0)]

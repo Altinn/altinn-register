@@ -18,11 +18,6 @@ namespace Altinn.Register.Controllers.V2;
 /// <summary>
 /// Provisioning endpoints for self-identified users.
 /// </summary>
-/// <remarks>
-/// Permanent register endpoint introduced ahead of the SBL Bridge decommission
-/// (deadline 2026-06-19). Iteration 1 proxies to SBL Bridge; iteration 2 will write
-/// directly to the register database. See issue #863.
-/// </remarks>
 [ApiController]
 [ApiVersion(2.0)]
 [Authorize(Policy = "PlatformAccess")]

@@ -22,28 +22,6 @@ public readonly record struct LookupV1PartyNamesRequest(
     : IRequest<PartyNamesLookupResult>;
 
 /// <summary>
-/// Lookup v1 party names from A2.
-/// </summary>
-internal sealed class LookupV1PartyNamesFromA2RequestHandler(IV1PartyService partyService)
-    : IRequestHandler<LookupV1PartyNamesRequest, PartyNamesLookupResult>
-{
-    /// <inheritdoc/>
-    public async ValueTask<Result<PartyNamesLookupResult>> Handle(LookupV1PartyNamesRequest request, CancellationToken cancellationToken)
-    {
-        List<PartyName> items = await partyService.LookupPartyNames(
-            request.Parties.Select(static lookup => lookup.ToPartyLookup()),
-            request.PartyComponentOption,
-            cancellationToken)
-            .ToListAsync(cancellationToken);
-
-        return new PartyNamesLookupResult
-        {
-            PartyNames = items,
-        };
-    }
-}
-
-/// <summary>
 /// Lookup v1 party names from the local A3 database.
 /// </summary>
 internal sealed class LookupV1PartyNamesFromDBRequestHandler(IUnitOfWorkManager manager)

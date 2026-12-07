@@ -5,7 +5,6 @@ using Altinn.Register.Contracts;
 using Altinn.Register.Core.Mediator;
 using Altinn.Register.Core.Parties;
 using Altinn.Register.Core.UnitOfWork;
-using Altinn.Register.Core.Utils;
 
 namespace Altinn.Register.Core.Operations;
 
@@ -22,40 +21,6 @@ public readonly record struct GetV1PartyIdentifiersRequest(
     IReadOnlyList<Guid>? PartyUuids,
     IReadOnlyList<OrganizationIdentifier>? OrganizationIdentifiers)
     : IRequest<IAsyncEnumerable<PartyIdentifiers>>;
-
-/// <summary>
-/// Get party identifiers from A2.
-/// </summary>
-internal sealed class GetV1PartyIdentifiersFromA2RequestHandler(IV1PartyService partyService)
-    : IRequestHandler<GetV1PartyIdentifiersRequest, IAsyncEnumerable<PartyIdentifiers>>
-{
-    /// <inheritdoc/>
-    public ValueTask<Result<IAsyncEnumerable<PartyIdentifiers>>> Handle(GetV1PartyIdentifiersRequest request, CancellationToken cancellationToken)
-    {
-        var parties = AsyncEnumerable.Empty<Contracts.V1.Party>();
-
-        if (request.PartyIds is { Count: > 0 })
-        {
-            parties = parties.Merge(partyService.GetPartiesById(request.PartyIds.Select(static v => checked((int)v)), cancellationToken));
-        }
-
-        if (request.PartyUuids is { Count: > 0 })
-        {
-            parties = parties.Merge(partyService.GetPartiesById(request.PartyUuids, cancellationToken));
-        }
-
-        if (request.OrganizationIdentifiers is { Count: > 0 })
-        {
-            parties = parties.Merge(partyService.LookupPartiesBySSNOrOrgNos(request.OrganizationIdentifiers.Select(static org => org.ToString()), cancellationToken));
-        }
-
-        return ValueTask.FromResult(
-            new Result<IAsyncEnumerable<PartyIdentifiers>>(
-                parties
-                    .DistinctBy(static party => party.PartyId)
-                    .Select(static party => PartyIdentifiers.Create(party))));
-    }
-}
 
 /// <summary>
 /// Get party identifiers from the local A3 database.

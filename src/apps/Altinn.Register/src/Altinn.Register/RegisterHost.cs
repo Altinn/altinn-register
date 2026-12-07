@@ -12,22 +12,15 @@ using Altinn.Register.ApiDescriptions;
 using Altinn.Register.Authorization;
 using Altinn.Register.Ccr;
 using Altinn.Register.Cleanup;
-using Altinn.Register.Clients;
-using Altinn.Register.Clients.Interfaces;
 using Altinn.Register.Configuration;
 using Altinn.Register.Conventions;
 using Altinn.Register.Core;
-using Altinn.Register.Core.A2;
-using Altinn.Register.Core.A2.SblProfile;
 using Altinn.Register.Core.Ccr;
 using Altinn.Register.Core.ImportJobs;
-using Altinn.Register.Core.Parties;
-using Altinn.Register.Core.PartyImport.A2;
 using Altinn.Register.Core.Sire;
 using Altinn.Register.Core.Utils;
 using Altinn.Register.Extensions;
 using Altinn.Register.Integrations.Sire;
-using Altinn.Register.Model.Extensions;
 using Altinn.Register.ModelBinding;
 using Altinn.Register.PartyImport;
 using Altinn.Register.PartyImport.A2;
@@ -35,10 +28,8 @@ using Altinn.Register.PartyImport.Ccr;
 using Altinn.Register.PartyImport.Npr;
 using Altinn.Register.PartyImport.Sire;
 using Altinn.Register.PartyImport.SystemUser;
-using Altinn.Register.Services;
 using Altinn.Register.Services.Implementation;
 using Altinn.Register.Services.Interfaces;
-using Altinn.Register.Utils;
 using AltinnCore.Authentication.JwtCookie;
 using Asp.Versioning.ApiExplorer;
 using MassTransit;
@@ -114,27 +105,12 @@ internal static partial class RegisterHost
         services.Configure<KeyVaultSettings>(config.GetSection("kvSetting"));
         services.Configure<AccessTokenSettings>(config.GetSection("AccessTokenSettings"));
         services.Configure<PlatformSettings>(config.GetSection("PlatformSettings"));
-        services.Configure<PersonLookupSettings>(config.GetSection("PersonLookupSettings"));
-        services.AddRateLimitPolicy(PersonLookupService.FailedAttemptsRateLimitPolicyName);
         services.AddOptions<Controllers.V2.PartyController.Settings>().ValidateDataAnnotations();
-
-        services.AddOptions<A2PartyImportSettings>()
-            .Configure((A2PartyImportSettings settings, IConfiguration config) =>
-            {
-                var ep = config.GetSection("Platform:SblBridge:Endpoint");
-                if (!string.IsNullOrEmpty(ep.Value))
-                {
-                    settings.BridgeApiEndpoint = ep.Get<Uri>();
-                }
-            })
-            .ValidateDataAnnotations();
 
         services.AddSingleton<IAuthorizationHandler, AccessTokenHandler>();
         services.AddScoped<IAuthorizationHandler, ScopeAccessHandler>();
         services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
         services.AddSingleton<IPublicSigningKeyProvider, PublicSigningKeyProvider>();
-
-        services.AddScoped<IPersonLookup, PersonLookupService>();
 
         services.ConfigureOpenTelemetryTracerProvider((builder) => builder.AddSource(RegisterTelemetry.Name));
         services.ConfigureOpenTelemetryMeterProvider((builder) => builder.AddMeter(RegisterTelemetry.Name));
@@ -181,18 +157,7 @@ internal static partial class RegisterHost
         services.AddCcrXmlProcessor();
         services.AddCcrFileImportServices();
 
-        services.AddHttpClient<IOrganizationClient, OrganizationClient>();
-        services.AddHttpClient<IPersonClient, PersonClient>();
-        services.AddHttpClient<IV1PartyService, PartiesClient>();
         services.AddHttpClient<IAuthorizationClient, AuthorizationClient>();
-
-        services.AddHttpClient<IA2PartyImportService, A2PartyImportService>()
-            .ConfigureBaseAddressFromOptions(static (A2PartyImportSettings settings) => settings.BridgeApiEndpoint!)
-            .ReplaceResilienceHandler(static c =>
-            {
-                // Do not retry in the IA2PartyImportService, it's handled by MassTransit
-                c.Retry.ShouldHandle = static _ => ValueTask.FromResult(false);
-            });
 
         services.AddHttpClient<SystemUserImportService>()
             .ConfigureBaseAddress("https+http://altinn-authentication/authentication/")
@@ -201,15 +166,6 @@ internal static partial class RegisterHost
         services.AddHttpClient<TempWorkarounds.AccessManagementClient>()
             .ConfigureBaseAddress("https+http://altinn-access-management/accessmanagement/")
             .AddPlatformAccessTokenHandler();
-
-        services.AddHttpClient<ISblProfileBridgeClient, SblProfileBridgeClient>()
-            .ConfigureBaseAddressFromOptions(static (A2PartyImportSettings settings) => settings.BridgeApiEndpoint!)
-            .ReplaceResilienceHandler(static c =>
-            {
-                // Iteration-1 proxy: the caller (altinn-authentication) is synchronous;
-                // failures should surface immediately as 502 BadGateway, not get retried.
-                c.Retry.ShouldHandle = static _ => ValueTask.FromResult(false);
-            });
 
         services.AddNprClient()
             .ConfigureBaseAddress("https://folkeregisteret/")
@@ -270,27 +226,6 @@ internal static partial class RegisterHost
             builder.AddDatabaseSizeJobCondition(maxSize: ByteSize.FromGibibytes(maxDbSizeInGib), jobTags: [A2PartyImportJobTag]);
             builder.Services.AddSingleton<JobCleanupHelper>();
 
-            services.AddRecurringJob<A2PartyImportJob>(settings =>
-            {
-                settings.Tags.Add(A2PartyImportJobTag);
-                settings.LeaseName = A2PartyImportJob.JobName;
-                settings.Interval = TimeSpan.FromMinutes(1);
-                settings.WaitForReady = waitForBus;
-                settings.Enabled = JobEnabledBuilder.Default
-                    .WithRequireConfigurationValueEnabled("Altinn:register:PartyImport:A2:Enable");
-            });
-
-            services.AddRecurringJob<A2ProfileImportJob>(settings =>
-            {
-                settings.Tags.Add(A2PartyImportJobTag);
-                settings.LeaseName = A2ProfileImportJob.JobName;
-                settings.Interval = TimeSpan.FromMinutes(1);
-                settings.WaitForReady = waitForBus;
-                settings.Enabled = JobEnabledBuilder.Default
-                    .WithRequireConfigurationValueEnabled("Altinn:register:PartyImport:A2:Profiles:Enable")
-                    .WithRequireImportJobFinished(A2PartyImportJob.JobName, threshold: 5_000);
-            });
-
             services.AddRecurringJob<SystemUserImportJob>(settings =>
             {
                 settings.Tags.Add(A2PartyImportJobTag);
@@ -298,8 +233,7 @@ internal static partial class RegisterHost
                 settings.Interval = TimeSpan.FromMinutes(1);
                 settings.WaitForReady = waitForBus;
                 settings.Enabled = JobEnabledBuilder.Default
-                    .WithRequireConfigurationValueEnabled("Altinn:register:PartyImport:SystemUsers:Enable")
-                    .WithRequireImportJobFinished(A2PartyImportJob.JobName, threshold: 5_000);
+                    .WithRequireConfigurationValueEnabled("Altinn:register:PartyImport:SystemUsers:Enable");
             });
 
             services.AddRecurringJob<NprImportJob>(settings =>
