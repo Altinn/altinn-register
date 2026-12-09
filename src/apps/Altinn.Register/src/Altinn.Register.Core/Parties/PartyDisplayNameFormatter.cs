@@ -86,24 +86,10 @@ public static partial class PartyDisplayNameFormatter
         ["van", "de", "der", "den", "la", "las", "los"]);
 
     /// <summary>
-    /// Latin vowels, with and without diacritics, e.g. <c>é</c>, <c>ü</c> and
-    /// <c>ö</c>, and including the Norwegian <c>æ</c>, <c>ø</c> and <c>å</c>.
+    /// The ASCII consonants, in both cases. <c>y</c> is a vowel, as in Norwegian.
     /// </summary>
-    /// <remarks>
-    /// They are listed instead of found by decomposing the text (NFD), because
-    /// register runs in invariant globalization mode in its container, where
-    /// <see cref="string.Normalize(NormalizationForm)"/> returns its input
-    /// unchanged. A vowel written as a base letter and a combining mark, e.g.
-    /// <c>e</c> + U+0301, is found through its base letter.
-    /// </remarks>
-    private static readonly SearchValues<char> Vowels = CreateVowels(
-        "aàáâãäåāăąǎǟǡǻȁȃȧạảấầẩẫậắằẳẵặ"
-        + "eèéêëēĕėęěȅȇȩẹẻẽếềểễệ"
-        + "iìíîïĩīĭįıǐȉȋịỉ"
-        + "oòóôõöøōŏőơǒǫǭǿȍȏȫȭȯȱọỏốồổỗộớờởỡợ"
-        + "uùúûüũūŭůűųưǔǖǘǚǜȕȗụủứừửữự"
-        + "yýÿŷȳỳỵỷỹ"
-        + "æǣǽœ");
+    private static readonly SearchValues<char> AsciiConsonants = SearchValues.Create(
+        "bcdfghjklmnpqrstvwxzBCDFGHJKLMNPQRSTVWXZ");
 
     private const char CapitalSigma = 'Σ';
     private const char FinalSigma = 'ς';
@@ -413,22 +399,40 @@ public static partial class PartyDisplayNameFormatter
     }
 
     /// <summary>
-    /// Words without vowels are acronyms, e.g. "DNB", "TV 2" or "Oslo VVS". Only
-    /// for organizations, since a person can have a name without vowels, e.g. "Ng".
+    /// Words whose letters are all ASCII consonants are acronyms, e.g. "DNB",
+    /// "TV 2" or "Oslo VVS". Only for organizations, since a person can have a
+    /// name without vowels, e.g. "Ng".
     /// </summary>
     /// <remarks>
-    /// Only Latin vowels count, so a Greek or Cyrillic word in an organization name
-    /// would be kept in uppercase. This is a known limitation, not a bug to fix: in
-    /// December 2026 no organization in register had a Greek or Cyrillic letter in
-    /// its name (altinn-register#963). Add those vowels if that changes.
+    /// Any other letter means the word is not an acronym: a vowel, a letter with
+    /// a diacritic like <c>ü</c>, <c>é</c> or <c>ø</c>, or a letter from another
+    /// script, like Greek or Cyrillic. Digits, punctuation and combining marks are
+    /// ignored, so <c>e</c> + U+0301 counts through its base letter. This needs
+    /// no list of accented vowels and no Unicode normalization, so the result is
+    /// the same with or without ICU.
+    /// <para>
+    /// The cost is that abbreviations with a consonant that has a diacritic, like
+    /// "ČSA", are not seen as acronyms. Those are rare in the Central Coordinating
+    /// Register.
+    /// </para>
     /// </remarks>
     private static bool IsAcronym(string part, PartyDisplayNameKind kind)
-        => kind == PartyDisplayNameKind.Organization
-        && !part.Contains('.')
-        && part.AsSpan().IndexOfAny(Vowels) < 0;
+    {
+        if (kind != PartyDisplayNameKind.Organization || part.Contains('.'))
+        {
+            return false;
+        }
 
-    private static SearchValues<char> CreateVowels(string lowercase)
-        => SearchValues.Create(lowercase + lowercase.ToUpperInvariant());
+        foreach (var rune in part.EnumerateRunes())
+        {
+            if (Rune.IsLetter(rune) && !(rune.IsAscii && AsciiConsonants.Contains((char)rune.Value)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Capitalizes the first letter, and the letter after a one-letter prefix with

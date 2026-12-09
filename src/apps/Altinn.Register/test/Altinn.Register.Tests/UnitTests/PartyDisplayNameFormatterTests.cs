@@ -187,11 +187,15 @@ public class PartyDisplayNameFormatterTests
     [InlineData("ŽIŽEK ČOKOLADA ENK", "Žižek Čokolada ENK")]
     [InlineData("MÜNCHENER RÜCK NUF", "Münchener Rück NUF")]
     [InlineData("CAFÉ ÉCLAIR AS", "Café Éclair AS")]
-    [InlineData("ŠŤ ČŘŽ AS", "ŠŤ ČŘŽ AS")]
     [InlineData("ÉÉ AS", "Éé AS")]
 
-    // Words whose only vowels have diacritics are not acronyms. These must hold in
-    // invariant globalization mode too, which register's container runs in.
+    // Only words of ASCII consonants are acronyms. Any other letter, also a
+    // consonant with a diacritic, means the word is formatted. This must hold
+    // with and without ICU, so it does not depend on Unicode normalization.
+    [InlineData("ŠŤ ČŘŽ AS", "Šť Čřž AS")]
+    [InlineData("ΣΟΥΣΑΜΙ ΑΕ", "Σουσαμι Αε")]
+    [InlineData("ВЛАДИМИР AS", "Владимир AS")]
+    [InlineData("NRK VVS AS", "NRK VVS AS")]
     [InlineData("MÜLLER BYGG AS", "Müller Bygg AS")]
     [InlineData("BJÖRK DESIGN AS", "Björk Design AS")]
     [InlineData("SØR-TRØNDELAG RØR AS", "Sør-Trøndelag Rør AS")]
