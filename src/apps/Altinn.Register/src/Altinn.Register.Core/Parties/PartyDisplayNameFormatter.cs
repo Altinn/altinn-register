@@ -86,14 +86,28 @@ public static partial class PartyDisplayNameFormatter
         ["van", "de", "der", "den", "la", "las", "los"]);
 
     /// <summary>
-    /// Vowels, including the Norwegian ones. Accented vowels are matched after
-    /// decomposing them (NFD), so <c>é</c> counts as <c>e</c>. <c>Ø</c> does not
-    /// decompose, so it is listed explicitly.
+    /// Latin vowels, with and without diacritics, e.g. <c>é</c>, <c>ü</c> and
+    /// <c>ö</c>, and including the Norwegian <c>æ</c>, <c>ø</c> and <c>å</c>.
     /// </summary>
-    private const string Vowels = "aeiouyæøåAEIOUYÆØÅ";
+    /// <remarks>
+    /// They are listed instead of found by decomposing the text (NFD), because
+    /// register runs in invariant globalization mode in its container, where
+    /// <see cref="string.Normalize(NormalizationForm)"/> returns its input
+    /// unchanged. A vowel written as a base letter and a combining mark, e.g.
+    /// <c>e</c> + U+0301, is found through its base letter.
+    /// </remarks>
+    private static readonly SearchValues<char> Vowels = CreateVowels(
+        "aàáâãäåāăąǎǟǡǻȁȃȧạảấầẩẫậắằẳẵặ"
+        + "eèéêëēĕėęěȅȇȩẹẻẽếềểễệ"
+        + "iìíîïĩīĭįıǐȉȋịỉ"
+        + "oòóôõöøōŏőơǒǫǭǿȍȏȫȭȯȱọỏốồổỗộớờởỡợ"
+        + "uùúûüũūŭůűųưǔǖǘǚǜȕȗụủứừửữự"
+        + "yýÿŷȳỳỵỷỹ"
+        + "æǣǽœ");
 
     private const char CapitalSigma = 'Σ';
     private const char FinalSigma = 'ς';
+    private const char CapitalDottedI = 'İ';
 
     /// <summary>
     /// Formats <paramref name="displayName"/> if, and only if, it is written in
@@ -233,18 +247,30 @@ public static partial class PartyDisplayNameFormatter
     }
 
     /// <summary>
-    /// Lowercases <paramref name="value"/> like JavaScript's <c>toLowerCase</c>
-    /// does, which also applies the Unicode <c>Final_Sigma</c> rule: a capital
-    /// sigma (Σ) at the end of a word becomes a final sigma (ς), not σ, e.g.
-    /// <c>ΑΛΈΞΑΝΔΡΟΣ</c> becomes <c>αλέξανδρος</c>.
-    /// <see cref="string.ToLowerInvariant()"/> only does simple case mapping,
-    /// which always gives σ. Both keep the length of the string, so positions in
+    /// Lowercases <paramref name="value"/> with two corrections to
+    /// <see cref="string.ToLowerInvariant()"/>, which only does simple case
+    /// mapping and leaves out language-specific letters:
+    /// <list type="bullet">
+    ///   <item>
+    ///     The Unicode <c>Final_Sigma</c> rule, like JavaScript's <c>toLowerCase</c>:
+    ///     a capital sigma (Σ) at the end of a word becomes a final sigma (ς),
+    ///     not σ, e.g. <c>ΑΛΈΞΑΝΔΡΟΣ</c> becomes <c>αλέξανδρος</c>.
+    ///   </item>
+    ///   <item>
+    ///     The dotted capital I (İ) becomes <c>i</c>, e.g. <c>YİĞİT</c> becomes
+    ///     <c>yiğit</c>, except where the letter is capitalized again. The
+    ///     invariant casing leaves İ unchanged. JavaScript gives
+    ///     i followed by a combining dot (U+0307), which can show as a double dot,
+    ///     so this deliberately uses the simple mapping to i instead.
+    ///   </item>
+    /// </list>
+    /// Every mapping keeps the length of the string, so positions in
     /// <paramref name="value"/> are positions in the result.
     /// </summary>
     private static string ToLower(string value)
     {
         var lower = value.ToLowerInvariant();
-        var index = value.IndexOf(CapitalSigma);
+        var index = value.AsSpan().IndexOfAny(CapitalSigma, CapitalDottedI);
         if (index < 0)
         {
             return lower;
@@ -253,11 +279,20 @@ public static partial class PartyDisplayNameFormatter
         Span<char> chars = lower.Length <= 256 ? stackalloc char[lower.Length] : new char[lower.Length];
         lower.CopyTo(chars);
 
-        for (; index >= 0; index = value.IndexOf(CapitalSigma, index + 1))
+        for (; index < value.Length; index++)
         {
-            if (IsFinalSigma(value, index))
+            switch (value[index])
             {
-                chars[index] = FinalSigma;
+                // Keep İ where the letter is capitalized again right after, at the
+                // start of the word or of a part after a hyphen or slash, so
+                // "İLKAY" becomes "İlkay" and not "Ilkay".
+                case CapitalDottedI:
+                    chars[index] = index == 0 || value[index - 1] is '-' or '/' ? CapitalDottedI : 'i';
+                    break;
+
+                case CapitalSigma when IsFinalSigma(value, index):
+                    chars[index] = FinalSigma;
+                    break;
             }
         }
 
@@ -390,7 +425,10 @@ public static partial class PartyDisplayNameFormatter
     private static bool IsAcronym(string part, PartyDisplayNameKind kind)
         => kind == PartyDisplayNameKind.Organization
         && !part.Contains('.')
-        && part.Normalize(NormalizationForm.FormD).AsSpan().IndexOfAny(Vowels) < 0;
+        && part.AsSpan().IndexOfAny(Vowels) < 0;
+
+    private static SearchValues<char> CreateVowels(string lowercase)
+        => SearchValues.Create(lowercase + lowercase.ToUpperInvariant());
 
     /// <summary>
     /// Capitalizes the first letter, and the letter after a one-letter prefix with
@@ -399,12 +437,14 @@ public static partial class PartyDisplayNameFormatter
     /// </summary>
     private static string Capitalize(string part)
     {
-        if (part.Length == 0)
+        // Decode the first letter as a Rune, so letters outside the Basic
+        // Multilingual Plane (a surrogate pair in UTF-16) are uppercased too.
+        if (Rune.DecodeFromUtf16(part, out var first, out var consumed) != OperationStatus.Done)
         {
             return part;
         }
 
-        var capitalized = string.Concat(char.ToUpperInvariant(part[0]).ToString(), part.AsSpan(1));
+        var capitalized = string.Concat(Rune.ToUpperInvariant(first).ToString(), part.AsSpan(consumed));
         return PrefixRegex().Replace(
             capitalized,
             static match => string.Concat(match.Groups["prefix"].Value, match.Groups["letter"].Value.ToUpperInvariant()),

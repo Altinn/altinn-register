@@ -108,6 +108,15 @@ public class PartyDisplayNameFormatterTests
     [InlineData("ΑΣ́", "Ας́")] // a combining accent after the sigma is ignored
     [InlineData("ΑΣ́Α", "Ασ́α")]
     [InlineData("ΑΣ'ΤΑ", "Ασ'τα")] // an apostrophe inside a word is ignored
+
+    // Turkish dotted capital I: İ is lowercased to i, except where it is capitalized again
+    [InlineData("YİĞİT ÖZTÜRK", "Yiğit Öztürk")]
+    [InlineData("İLKAY GÜNDOĞAN", "İlkay Gündoğan")]
+    [InlineData("AYŞE-İPEK", "Ayşe-İpek")]
+    [InlineData("YIGIT", "Yigit")]
+
+    // Letters outside the Basic Multilingual Plane (surrogate pairs)
+    [InlineData("𐐀𐐁", "𐐀𐐩")]
     public void FormatDisplayName_Person(string input, string expected)
     {
         PartyDisplayNameFormatter.FormatDisplayName(input, Person).ShouldBe(expected);
@@ -180,6 +189,15 @@ public class PartyDisplayNameFormatterTests
     [InlineData("CAFÉ ÉCLAIR AS", "Café Éclair AS")]
     [InlineData("ŠŤ ČŘŽ AS", "ŠŤ ČŘŽ AS")]
     [InlineData("ÉÉ AS", "Éé AS")]
+
+    // Words whose only vowels have diacritics are not acronyms. These must hold in
+    // invariant globalization mode too, which register's container runs in.
+    [InlineData("MÜLLER BYGG AS", "Müller Bygg AS")]
+    [InlineData("BJÖRK DESIGN AS", "Björk Design AS")]
+    [InlineData("SØR-TRØNDELAG RØR AS", "Sør-Trøndelag Rør AS")]
+    [InlineData("HÛT ÂRT DA", "Hût Ârt DA")]
+    [InlineData("ÉÉ AS", "Éé AS")] // é written as e + combining acute
+    [InlineData("YİĞİT BYGG AS", "Yiğit Bygg AS")]
     public void FormatDisplayName_Organization(string input, string expected)
     {
         PartyDisplayNameFormatter.FormatDisplayName(input, Organization).ShouldBe(expected);
