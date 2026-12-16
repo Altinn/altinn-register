@@ -7,6 +7,7 @@ using System.Text.Json;
 using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Storage.Queues;
+using DotNet.Testcontainers.Builders;
 using Testcontainers.Azurite;
 
 namespace Altinn.Authorization.ServiceDefaults.StorageQueues.Tests.Fixtures;
@@ -110,8 +111,8 @@ internal sealed class StorageFixture
             var (certificatePem, privateKeyPem) = CreateSelfSignedCertificatePem();
 
             var container = new AzuriteBuilder(AzuriteImage)
-                .WithResourceMapping(Encoding.ASCII.GetBytes(certificatePem), CertificatePath)
-                .WithResourceMapping(Encoding.ASCII.GetBytes(privateKeyPem), PrivateKeyPath)
+                .WithResourceMapping(Encoding.ASCII.GetBytes(certificatePem), FilePath.Of(CertificatePath))
+                .WithResourceMapping(Encoding.ASCII.GetBytes(privateKeyPem), FilePath.Of(PrivateKeyPath))
                 .WithCommand(
                     "--skipApiVersionCheck", // https://github.com/Azure/Azurite/issues/2651
                     "--oauth",

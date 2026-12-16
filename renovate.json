@@ -3,5 +3,18 @@
   "extends": [
     "local>Altinn/renovate-config",
     "local>Altinn/altinn-authorization-tmp:renovate"
+  ],
+  "packageRules": [
+    {
+      "description": "New StyleCop versions add rules that fail the build, so keep them out of the grouped NuGet update.",
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "StyleCop.Analyzers"
+      ],
+      "groupName": "StyleCop Analyzers",
+      "groupSlug": "stylecop-analyzers"
+    }
   ]
 }
