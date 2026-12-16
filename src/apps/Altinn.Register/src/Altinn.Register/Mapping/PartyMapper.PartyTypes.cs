@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Altinn.Authorization.ModelUtils;
 using Altinn.Register.Contracts;
+using Altinn.Register.Core.Parties;
 using Altinn.Register.Core.Parties.Records;
 using CommunityToolkit.Diagnostics;
 
@@ -51,7 +52,7 @@ internal static partial class PartyMapper
             VersionId = source.VersionId.Value,
             PartyId = source.PartyId,
             ExternalUrn = source.ExternalUrn.Select(NonExhaustive.Create),
-            DisplayName = source.DisplayName,
+            DisplayName = source.DisplayName.Select(static name => PartyDisplayNameFormatter.Normalize(name, PartyDisplayNameKind.Person)),
             CreatedAt = source.CreatedAt,
             ModifiedAt = source.ModifiedAt,
             IsDeleted = source.IsDeleted,
@@ -102,7 +103,7 @@ internal static partial class PartyMapper
             VersionId = source.VersionId.Value,
             PartyId = source.PartyId,
             ExternalUrn = source.ExternalUrn.Select(NonExhaustive.Create),
-            DisplayName = source.DisplayName,
+            DisplayName = source.DisplayName.Select(static name => PartyDisplayNameFormatter.Normalize(name, PartyDisplayNameKind.Organization)),
             CreatedAt = source.CreatedAt,
             ModifiedAt = source.ModifiedAt,
             IsDeleted = source.IsDeleted,
